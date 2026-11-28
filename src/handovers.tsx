@@ -5,6 +5,7 @@ import {
   PEOPLE, eligibleRecipients, firearmsFor, fmtShort, getFirearm, getHandover, handoverBlockReason, incomingHandovers, me, orgHandovers, pendingHandovers, personName,
   type Handover,
 } from './data';
+import { Select } from './select';
 import { requestHandoverA, resolveHandoverA, switchTo } from './actions';
 import { backendOn, simNote } from './api';
 import type { Nav } from './nav';
@@ -107,9 +108,8 @@ export function HandoverSheet({ spec, onClose, nav }: { spec: { mode: 'request';
       <div className="note note-steel"><Icon name="info" size={17} /><span>{spec.mode === 'request' ? 'Custody does not change when you send this. It changes only after the recipient accepts.' : `This is recorded on the Sentinel server${backendOn() ? '' : ' (simulated)'} and added to the audit history.`}</span></div>
       {spec.mode === 'request' && !spec.firearmId && (
         <label className="field" htmlFor="h-f"><span>Firearm</span>
-          <select id="h-f" value={fid} onChange={(e) => { setFid(e.target.value); setFe({ ...fe, f: undefined }); }} aria-invalid={!!fe.f}>
-            <option value="">Choose a firearm…</option>{choices.map((c) => <option key={c.id} value={c.id}>{c.id} · {c.make} {c.model} · {personName(c.custodianId)}</option>)}
-          </select>{fe.f && <em className="err" role="alert">{fe.f}</em>}</label>
+          <Select id="h-f" value={fid} placeholder="Choose a firearm…" invalid={!!fe.f} onChange={(v) => { setFid(v); setFe({ ...fe, f: undefined }); }}
+            options={choices.map((c) => ({ value: c.id, label: `${c.id} · ${c.make} ${c.model}`, sub: `Held by ${personName(c.custodianId)}` }))} />{fe.f && <em className="err" role="alert">{fe.f}</em>}</label>
       )}
       {(f || h) && (
         <div className="card">

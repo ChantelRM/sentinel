@@ -1,39 +1,34 @@
-export type Tab = 'home' | 'incidents' | 'verify' | 'profile';
-export type IncTab = 'overview' | 'evidence' | 'timeline';
-export type StatusFilter = 'all' | 'active' | 'pending' | 'closed' | 'attention';
-
-export interface ListFilter {
-  status: StatusFilter;
-  severities: string[];
-  types: string[];
-  query: string;
-}
+export type Tab = 'home' | 'firearms' | 'handovers' | 'inspections' | 'audit' | 'verify' | 'agent' | 'chain' | 'profile';
+export type FirearmTab = 'overview' | 'custody' | 'inspections' | 'documents' | 'audit';
 
 export type SheetState =
   | { k: 'notif' }
   | { k: 'activity' }
-  | { k: 'filter' }
-  | { k: 'queue' }
   | { k: 'wallet' }
-  | { k: 'register'; evidenceId: string }
-  | { k: 'transfer'; mode: 'request'; evidenceId: string }
-  | { k: 'transfer'; mode: 'accept' | 'reject' | 'cancel'; transferId: string }
   | { k: 'org' }
   | { k: 'role' }
   | { k: 'settings' }
   | { k: 'signout' }
-  | { k: 'planned'; title: string; lead: string; items: string[] }
+  | { k: 'user' }
+  | { k: 'handover'; mode: 'request'; firearmId?: string }
+  | { k: 'handover'; mode: 'accept' | 'reject' | 'cancel'; id: string }
+  | { k: 'addDoc'; firearmId: string }
+  | { k: 'inspect'; firearmId?: string }
+  | { k: 'inspection'; id: string }
+  | { k: 'commit'; docId: string }
   | null;
 
 export interface Nav {
   online: boolean;
   setOnline: (v: boolean) => void;
-  openIncident: (id: string, tab?: IncTab) => void;
+  /** Phone shows the bottom tabs. Wider layouts show a side navigation and screens need no back button. */
+  wide: boolean;
+  openFirearm: (id: string, tab?: FirearmTab) => void;
   goTab: (t: Tab) => void;
-  openCreate: () => void;
-  openAddEvidence: (incidentId?: string) => void;
-  openTransfers: (tab?: 'incoming' | 'outgoing' | 'history') => void;
+  openRegister: () => void;
   openAccessibility: () => void;
   openSheet: (s: SheetState) => void;
   toast: (s: string) => void;
+  /** Called after any change to the records so every screen redraws. */
+  changed: () => void;
 }

@@ -100,7 +100,7 @@ export function CreateIncident({ online, draft, onDraft, onClose, onSave, onOpen
         return {
           id: `EVD-${String(n++).padStart(5, '0')}`, incidentId: id, fileName: i.file.name, kind: i.kind, size: fmtBytes(i.file.size),
           description: i.description.trim() || 'No description added.', capturedAt: created, addedBy: ME, registration: 'saved-local' as const,
-          custodianId: ME, hash: i.hash, previewUrl: i.previewUrl, mime: i.file.type,
+          custodianId: ME, hash: i.hash, previewUrl: i.previewUrl, mime: i.file.type, blob: i.file,
         };
       });
       onSave(inc, ev);

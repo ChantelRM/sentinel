@@ -21,20 +21,20 @@ export function SideNav({ tab, nav, netLabel }: { tab: Tab; nav: Nav; netLabel: 
   const incoming = incomingHandovers().length;
   return (
     <aside className="sidenav" aria-label="Sentinel">
-      <div className="side-brand">
+      <button className="side-brand" onClick={() => nav.goTab('home')} aria-label="Sentinel, go to Home">
         <Logo size={30} />
         <div className="brand"><b>SENTINEL</b><small>Firearm accountability</small></div>
-      </div>
+      </button>
       <button className="side-new" aria-label="Register firearm" onClick={() => nav.openRegister()}><Icon name="plus" size={20} /><span>Register firearm</span></button>
       <nav className="side-links" aria-label="Main">
         {SIDE_TABS.map((t) => (
-          <button key={t.k} title={t.label} aria-label={t.k === 'handovers' && incoming ? `${t.label}, ${incoming} waiting for you` : t.label}
+          <button key={t.k} aria-label={t.k === 'handovers' && incoming ? `${t.label}, ${incoming} waiting for you` : t.label}
             className={`side-item${tab === t.k ? ' on' : ''}`} aria-current={tab === t.k ? 'page' : undefined} onClick={() => nav.goTab(t.k)}>
             <Icon name={t.icon} size={22} /><span>{t.label}</span>
             {t.k === 'handovers' && incoming > 0 && <em className="side-badge">{incoming}</em>}
           </button>
         ))}
-        <button className="side-item" title="Accessibility" aria-label="Accessibility" onClick={nav.openAccessibility}><Icon name="access" size={22} /><span>Accessibility</span></button>
+        <button className="side-item" aria-label="Accessibility" onClick={nav.openAccessibility}><Icon name="access" size={22} /><span>Accessibility</span></button>
       </nav>
       <div className="side-foot">
         <button className="side-sync t-steel" aria-label={`Network: ${netLabel}`} onClick={() => nav.goTab('chain')}><Icon name="link" size={16} /><span>{netLabel}</span></button>

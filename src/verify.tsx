@@ -3,6 +3,7 @@ import { Icon } from './icons';
 import { Button, Chip, ScreenHeader, copyText } from './ui';
 import { DOCS, fmtBytes, fmtDateTime, getFirearm, getDoc, sha256File, shortHash, type Doc } from './data';
 import { downloadDemo } from './firearms';
+import { Select } from './select';
 import { recordVerificationA } from './actions';
 import { Loader } from './logos';
 import type { Nav } from './nav';
@@ -33,9 +34,8 @@ export function Verify({ nav }: { nav: Nav }) {
       <ScreenHeader title="Verify record" sub="Check a file against the hash recorded when it was added." onBack={nav.wide ? undefined : () => nav.goTab('home')} />
       <div className="screen pad">
         <label className="field" htmlFor="v-doc"><span>1. Choose the document record</span>
-          <select id="v-doc" value={docId} onChange={(e) => { setDocId(e.target.value); setFile(null); }}>
-            <option value="">Choose a document…</option>{docs.map((d) => <option key={d.id} value={d.id}>{d.firearmId} · {d.name}</option>)}
-          </select></label>
+          <Select id="v-doc" value={docId} placeholder="Choose a document…" onChange={(x) => { setDocId(x); setFile(null); }}
+            options={docs.map((d) => ({ value: d.id, label: `${d.firearmId} · ${d.name}`, sub: d.kind }))} /></label>
         {doc && (
           <div className="card">
             <div className="kv"><span>Record</span><b className="mono">{doc.id}</b></div>

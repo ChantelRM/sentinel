@@ -5,6 +5,7 @@ import { Logo } from './logos';
 
 export type WalletStatus = 'disconnected' | 'connecting' | 'connected' | 'failed' | 'wrong-network';
 export interface WalletState { status: WalletStatus; name: string; msg: string }
+export const DEMO_ADDR = 'DemoWa11…7xK2';
 export const WALLETS = ['Phantom', 'Solflare', 'Backpack'] as const;
 
 /** Simulated wallet. Phantom connects. Solflare is on the wrong network the first time. Backpack declines. */
@@ -43,6 +44,7 @@ export function WalletPicker({ wallet, connect, disconnect }: { wallet: WalletSt
           <Chip tone="sage" dot>Connected</Chip>
         </div>
         <div className="kv"><span>Network</span><b>Devnet (simulated)</b></div>
+        <div className="kv"><span>Public address</span><b className="mono">{DEMO_ADDR} (simulated)</b></div>
         <p className="fine">A connected wallet is not a login and does not give organisation permissions.</p>
         <Button variant="secondary" icon="x" onClick={disconnect}>Disconnect</Button>
       </div>
@@ -74,13 +76,13 @@ export function WalletScreen({ wallet, connect, disconnect, onContinue, onSkip, 
 }) {
   return (
     <div className="screen-wrap">
-      <ScreenHeader title="Connect Wallet" onBack={onBack} sub="Link a Solana wallet to sign registrations and transfers." />
+      <ScreenHeader title="Connect Wallet" onBack={onBack} sub="Link a Solana wallet to sign integrity commitments." />
       <div className="screen pad">
         <div className="note note-amber"><Icon name="info" size={17} /><span><b>Simulated wallet.</b> No real wallet is contacted. Try Solflare for a wrong-network message and Backpack for a failed connection.</span></div>
         <WalletPicker wallet={wallet} connect={connect} disconnect={disconnect} />
         <div className="note note-steel">
           <Icon name="info" size={17} />
-          <span><b>Why a wallet?</b> It signs evidence registration and custody transfers. Your files and incident details never go on-chain. You can skip this and connect later from Profile.</span>
+          <span><b>Why a wallet?</b> It signs integrity commitments: a document fingerprint, never the document. Serial numbers, names and records stay off-chain. A wallet is not a login and gives no permissions. You can skip this and connect later from Profile.</span>
         </div>
         <div style={{ flex: 1 }} />
         <Button disabled={wallet.status !== 'connected'} onClick={onContinue}>Continue</Button>

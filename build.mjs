@@ -1,10 +1,10 @@
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 
 const out = await build({
   entryPoints: ['src/main.tsx'],
   bundle: true, minify: true, format: 'iife', target: 'es2020', write: false,
-  define: { 'process.env.NODE_ENV': '"production"' },
+  define: { 'process.env.NODE_ENV': '"production"', __API_URL__: JSON.stringify((process.env.SENTINEL_API_URL || '').replace(/\/+$/, '')) },
   jsx: 'automatic', legalComments: 'none',
 });
 const js = out.outputFiles[0].text.replace(/<\/script>/gi, '<\\/script>');
@@ -30,4 +30,7 @@ const html = `<!DOCTYPE html>
 </body>
 </html>`;
 writeFileSync('dist.html', html);
+// Vercel serves the 'public' folder, so write a copy there as index.html.
+mkdirSync('public', { recursive: true });
+writeFileSync('public/index.html', html);
 console.log('built', (html.length / 1024).toFixed(0) + ' KB');

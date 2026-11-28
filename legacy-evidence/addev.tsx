@@ -43,7 +43,7 @@ export function AddEvidence({ online, incidentId, onClose, onSave, onOpen }: {
         return {
           id: `EVD-${String(n++).padStart(5, '0')}`, incidentId: incId, fileName: i.file.name, kind: i.kind, size: fmtBytes(i.file.size),
           description: i.description.trim() || 'No description added.', capturedAt: now, addedBy: ME, registration: 'saved-local' as const,
-          custodianId: ME, hash: i.hash, previewUrl: i.previewUrl, mime: i.file.type,
+          custodianId: ME, hash: i.hash, previewUrl: i.previewUrl, mime: i.file.type, blob: i.file,
         };
       });
       onSave(ev);

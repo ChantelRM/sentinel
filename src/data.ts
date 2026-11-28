@@ -1,369 +1,502 @@
-// Sentinel prototype: simulated South African sample data.
-// Everything here is mock data. No backend, wallet or blockchain is contacted.
+// Sentinel prototype: firearm accountability and custody management for private security companies.
+// Everything here is FICTIONAL demonstration data. No backend, wallet or blockchain is contacted.
+// Serial numbers are obviously fake. Nothing here is a real firearm, person or company.
 
 export type Tone = 'sage' | 'mist' | 'steel' | 'amber' | 'red' | 'muted';
-export type Severity = 'Low' | 'Medium' | 'High' | 'Critical';
-export type IncidentStatus = 'Open' | 'Under Review' | 'Resolved' | 'Closed';
-export type EvidenceKind = 'Video' | 'Photograph' | 'Document' | 'PaperDocumentPhoto' | 'Audio' | 'Other';
-export type Registration = 'saved-local' | 'ready' | 'registered';
-export type SyncSource = 'local' | 'backend' | 'chain';
+export type Role = 'Supervisor' | 'Armourer' | 'Response Officer' | 'Inspector';
+export type FirearmStatus = 'Active' | 'In armoury' | 'Under inspection' | 'Awaiting documentation' | 'Withdrawn';
+export type DocKind = 'Licence' | 'Purchase record' | 'Inspection report' | 'Other';
+export type HandoverState = 'Draft' | 'Requested' | 'Awaiting acceptance' | 'Accepted' | 'Rejected' | 'Cancelled' | 'Failed';
+export type InspectionOutcome = 'Satisfactory' | 'Follow-up required' | 'Failed' | 'Pending';
+export type CommitState = 'not-submitted' | 'submitted' | 'confirmed' | 'failed';
+export type EntityType = 'firearm' | 'handover' | 'inspection' | 'document' | 'verification' | 'commitment';
 
-export interface Person {
-  id: string;
-  name: string;
-  role: 'Reporter' | 'Custodian' | 'Investigator' | 'Supervisor';
-  unit: string;
-  initials: string;
+export interface Person { id: string; name: string; role: Role; unit: string; initials: string; orgId: string }
+export interface Org { id: string; name: string; type: string; region: string }
+
+export interface Firearm {
+  id: string; orgId: string; make: string; model: string; serial: string; calibre: string; licenceRef: string;
+  status: FirearmStatus; custodianId: string; registeredAt: Date; updatedAt: Date; registeredBy: string;
+}
+export interface Doc {
+  id: string; firearmId: string; name: string; kind: DocKind; size: string; uploadedBy: string; uploadedAt: Date; expiresAt?: Date;
+  /** SHA-256 of the original bytes. Demo documents hash their demo text, so a downloaded copy verifies as a match. */
+  hash: string; hashReal: boolean; content?: string;
+  lastVerified?: { at: Date; by: string; result: 'match' | 'mismatch' };
+  commit: { state: CommitState; ref?: string; at?: Date; error?: string };
+}
+export interface Handover {
+  id: string; firearmId: string; fromId: string; toId: string; requestedBy: string; reason: string; requestedAt: Date;
+  state: HandoverState; respondedAt?: Date; respondedBy?: string; rejectReason?: string; failReason?: string;
+}
+export interface Inspection {
+  id: string; firearmId: string; inspectorId: string; at: Date; outcome: InspectionOutcome; notes: string; docIds: string[];
+  status: 'Completed' | 'Incomplete'; nextDue?: Date;
+}
+export interface AuditEvent {
+  id: string; at: Date; actorId: string; action: string; entityType: EntityType; entityId: string; firearmId?: string;
+  prev?: string; next?: string; detail: string; tone: Tone;
 }
 
-export interface Incident {
-  id: string;
-  title: string;
-  type: string;
-  severity: Severity;
-  status: IncidentStatus;
-  location: string;
-  occurredAt: Date;
-  createdAt: Date;
-  reporterId: string;
-  description: string;
-  closedAt?: Date;
-  closedBy?: string;
-  notes?: string;
-  /** Set only on incidents created in this session. Seed data is already synced. */
-  localSync?: 'saved-local' | 'syncing' | 'synced';
-  syncedAt?: Date;
-}
-
-export interface Evidence {
-  id: string;
-  incidentId: string;
-  fileName: string;
-  kind: EvidenceKind;
-  size: string;
-  description: string;
-  capturedAt: Date;
-  addedBy: string;
-  registration: Registration;
-  registeredAt?: Date;
-  custodianId: string;
-  verifiedAt?: Date;
-  verifiedBy?: string;
-  /** Real SHA-256 of the original file, only for files attached in this session. */
-  hash?: string;
-  previewUrl?: string;
-  mime?: string;
-  /** Simulated registration progress. Absent when idle. */
-  stage?: 'uploading' | 'awaiting-signature' | 'submitting' | 'failed';
-  stageError?: string;
-  /** Simulated receipt. Not a real transaction. */
-  receipt?: { ref: string; at: Date; by: string; network: string };
-}
-
-export interface Transfer {
-  id: string;
-  evidenceId: string;
-  incidentId: string;
-  fromId: string;
-  toId: string;
-  reason: string;
-  requestedAt: Date;
-  status: 'Pending Acceptance' | 'Accepted' | 'Rejected' | 'Cancelled';
-  respondedAt?: Date;
-  rejectReason?: string;
-}
-
-export interface TimelineEvent {
-  id: string;
-  at: Date;
-  kind: 'incident' | 'sync' | 'capture' | 'hash' | 'register' | 'transfer-req' | 'transfer-ok' | 'transfer-no' | 'verify' | 'close';
-  title: string;
-  detail: string;
-  actor: string;
-  source: SyncSource;
-  tone: Tone;
-  incidentId: string;
-  evidenceId?: string;
-}
-
-// ---- time helpers (South Africa Standard Time, UTC+2, no DST) ----
-export const NOW = new Date('2026-11-22T07:20:00+02:00');
-const t = (s: string) => new Date(`${s.replace(' ', 'T')}:00+02:00`);
+/* ------------------------------------------------------------------ time */
+const NOW0 = new Date('2026-11-28T08:30:00+02:00').getTime();
+const T_LOAD = Date.now();
+/** The demo clock starts at 08:30 on 28 November 2026 and runs forward from there. */
+/** When the app is connected to the real backend, the real clock is used. */
+export const live = { on: false };
+export const clock = () => (live.on ? new Date() : new Date(NOW0 + (Date.now() - T_LOAD)));
+const ago = (days: number, hours = 0) => new Date(NOW0 - days * 86400e3 - hours * 3600e3);
+const ahead = (days: number) => new Date(NOW0 + days * 86400e3);
 const sast = (d: Date) => new Date(d.getTime() + 2 * 3600e3);
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const p2 = (n: number) => String(n).padStart(2, '0');
-
 export const fmtTime = (d: Date) => `${p2(sast(d).getUTCHours())}:${p2(sast(d).getUTCMinutes())}`;
 export const fmtDate = (d: Date) => `${sast(d).getUTCDate()} ${MONTHS[sast(d).getUTCMonth()]} ${sast(d).getUTCFullYear()}`;
 export const fmtDateTime = (d: Date) => `${fmtDate(d)}, ${fmtTime(d)}`;
 const dayKey = (d: Date) => Math.floor(sast(d).getTime() / 86400e3);
 export const fmtShort = (d: Date) => {
-  const diff = dayKey(NOW) - dayKey(d);
+  const diff = dayKey(clock()) - dayKey(d);
   if (diff === 0) return `Today, ${fmtTime(d)}`;
   if (diff === 1) return `Yesterday, ${fmtTime(d)}`;
   return `${sast(d).getUTCDate()} ${MONTHS[sast(d).getUTCMonth()]}, ${fmtTime(d)}`;
 };
 export const fmtAgo = (d: Date) => {
-  const m = Math.max(0, Math.round((NOW.getTime() - d.getTime()) / 60000));
+  const m = Math.max(0, Math.round((clock().getTime() - d.getTime()) / 60000));
   if (m < 1) return 'just now';
   if (m < 60) return `${m} min ago`;
   const h = Math.round(m / 60);
   if (h < 24) return `${h} h ago`;
   return `${Math.round(h / 24)} d ago`;
 };
+export const daysUntil = (d: Date) => Math.ceil((d.getTime() - clock().getTime()) / 86400e3);
+export const hoursSince = (d: Date) => (clock().getTime() - d.getTime()) / 3600e3;
 
-// Deterministic placeholder hash so sample records look consistent.
-// These are SAMPLE values, not hashes of real files.
-function sampleHash(seed: string): string {
-  let h = 1779033703 ^ seed.length;
-  for (let i = 0; i < seed.length; i++) {
-    h = Math.imul(h ^ seed.charCodeAt(i), 3432918353);
-    h = (h << 13) | (h >>> 19);
+/* ------------------------------------------------------------------ hashing */
+// Compact SHA-256 so hashing works in every browser context, including ones without crypto.subtle.
+const K = new Uint32Array([
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+]);
+export function sha256Bytes(data: Uint8Array): string {
+  const h = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]);
+  const len = data.length, total = ((len + 9 + 63) >> 6) << 6;
+  const buf = new Uint8Array(total); buf.set(data); buf[len] = 0x80;
+  const dv = new DataView(buf.buffer);
+  dv.setUint32(total - 8, Math.floor((len * 8) / 4294967296)); dv.setUint32(total - 4, (len * 8) >>> 0);
+  const w = new Uint32Array(64);
+  const rr = (x: number, n: number) => (x >>> n) | (x << (32 - n));
+  for (let o = 0; o < total; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rr(w[i - 15], 7) ^ rr(w[i - 15], 18) ^ (w[i - 15] >>> 3), s1 = rr(w[i - 2], 17) ^ rr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, hh] = h;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (hh + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+      const t2 = ((rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      hh = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += hh;
   }
-  let out = '';
-  for (let i = 0; i < 8; i++) {
-    h = Math.imul(h ^ (h >>> 16), 2246822507);
-    h = Math.imul(h ^ (h >>> 13), 3266489909);
-    h ^= h >>> 16;
-    out += (h >>> 0).toString(16).padStart(8, '0');
-  }
-  return out;
+  return [...h].map((x) => x.toString(16).padStart(8, '0')).join('');
 }
-export const hashOf = (evidenceId: string) => sampleHash(evidenceId);
-export const evHash = (e: Evidence) => e.hash ?? sampleHash(e.id);
+export const sha256Text = (s: string) => sha256Bytes(new TextEncoder().encode(s));
+export async function sha256File(f: File): Promise<string> {
+  const buf = new Uint8Array(await f.arrayBuffer());
+  if (globalThis.crypto?.subtle) {
+    const d = await crypto.subtle.digest('SHA-256', buf);
+    return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  return sha256Bytes(buf);
+}
 export const shortHash = (h: string) => `${h.slice(0, 6)}…${h.slice(-6)}`;
+export const fmtBytes = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`);
 
-// ---- people ----
-export const ME = 'naledi';
+/* ------------------------------------------------------------------ people */
+export const ORGS: Record<string, Org> = {
+  metro: { id: 'metro', name: 'Metro Armed Response (Pty) Ltd', type: 'Private security company', region: 'Gauteng' },
+  cape: { id: 'cape', name: 'Cape Shield Security (Pty) Ltd', type: 'Private security company', region: 'Western Cape' },
+};
 export const PEOPLE: Record<string, Person> = {
-  naledi: { id: 'naledi', name: 'Officer Naledi', role: 'Custodian', unit: 'Command Unit · JHB', initials: 'ON' },
-  mokoena: { id: 'mokoena', name: 'Inspector Mokoena', role: 'Supervisor', unit: 'Command Unit · JHB', initials: 'IM' },
-  ndlovu: { id: 'ndlovu', name: 'Investigator Ndlovu', role: 'Investigator', unit: 'Investigations · Gauteng', initials: 'IN' },
+  mokoena: { id: 'mokoena', name: 'Supervisor Mokoena', role: 'Supervisor', unit: 'Operations · Johannesburg', initials: 'SM', orgId: 'metro' },
+  naledi: { id: 'naledi', name: 'Officer Naledi', role: 'Response Officer', unit: 'Armed Response · Sandton', initials: 'ON', orgId: 'metro' },
+  ndlovu: { id: 'ndlovu', name: 'Armourer Ndlovu', role: 'Armourer', unit: 'Armoury · Midrand', initials: 'AN', orgId: 'metro' },
+  pillay: { id: 'pillay', name: 'Inspector Pillay', role: 'Inspector', unit: 'Compliance · Gauteng', initials: 'IP', orgId: 'metro' },
+  khumalo: { id: 'khumalo', name: 'Officer Khumalo', role: 'Response Officer', unit: 'Armed Response · Randburg', initials: 'OK', orgId: 'metro' },
+  dube: { id: 'dube', name: 'Officer Dube', role: 'Response Officer', unit: 'Armed Response · Centurion', initials: 'OD', orgId: 'metro' },
+  adams: { id: 'adams', name: 'Supervisor Adams', role: 'Supervisor', unit: 'Operations · Cape Town', initials: 'SA', orgId: 'cape' },
 };
 export const personName = (id: string) => PEOPLE[id]?.name ?? 'Unknown';
+export const canHoldCustody = (p: Person) => p.role !== 'Inspector';
 
-// ---- incidents ----
-export const INCIDENTS: Incident[] = [
-  { id: 'INC-0150', title: 'Laptop theft from Lab 2', type: 'Theft', severity: 'High', status: 'Open',
-    location: 'Campus Block A, Braamfontein, Johannesburg', occurredAt: t('2026-11-22 05:40'), createdAt: t('2026-11-22 06:52'),
-    reporterId: 'naledi', description: 'Laptop stolen from Lab 2. CCTV footage available. Scene photographed on arrival.' },
-  { id: 'INC-0149', title: 'Unauthorised after-hours entry', type: 'Access violation', severity: 'Medium', status: 'Under Review',
-    location: 'Main gate, Sandton', occurredAt: t('2026-11-21 21:15'), createdAt: t('2026-11-21 21:40'),
-    reporterId: 'mokoena', description: 'Vehicle admitted after hours without a booking. Gate register page photographed for comparison with the visitor log.' },
-  { id: 'INC-0148', title: 'Vehicle vandalism', type: 'Vandalism', severity: 'Medium', status: 'Open',
-    location: 'Staff parking, Midrand', occurredAt: t('2026-11-20 21:50'), createdAt: t('2026-11-20 22:10'),
-    reporterId: 'naledi', description: 'Staff vehicle scratched and a mirror broken. Owner reported it at the end of shift.' },
-  { id: 'INC-0147', title: 'Warehouse break-in', type: 'Burglary', severity: 'High', status: 'Under Review',
-    location: 'Isando Industrial Estate, Johannesburg', occurredAt: t('2026-11-18 01:50'), createdAt: t('2026-11-18 02:14'),
-    reporterId: 'naledi', description: 'Unauthorised entry into the warehouse. CCTV and access logs captured. Evidence registered and awaiting forensic review.' },
-  { id: 'INC-0146', title: 'Unidentified vehicle at perimeter', type: 'Suspicious activity', severity: 'Low', status: 'Open',
-    location: 'Perimeter fence, Kempton Park', occurredAt: t('2026-11-17 18:20'), createdAt: t('2026-11-17 18:30'),
-    reporterId: 'ndlovu', description: 'Parked vehicle with no plates observed along the east fence for over an hour.' },
-  { id: 'INC-0145', title: 'Warehouse door damage', type: 'Property damage', severity: 'Medium', status: 'Resolved',
-    location: 'V&A Waterfront warehouse, Cape Town', occurredAt: t('2026-11-09 23:30'), createdAt: t('2026-11-10 07:05'),
-    reporterId: 'mokoena', description: 'Roller door damaged during an attempted forced entry. Repairs completed and signed off.' },
-  { id: 'INC-0144', title: 'Office park burglary', type: 'Burglary', severity: 'High', status: 'Closed',
-    location: 'Centurion Office Park, Pretoria', occurredAt: t('2026-11-06 03:10'), createdAt: t('2026-11-06 06:15'),
-    reporterId: 'ndlovu', description: 'Overnight break-in at a ground-floor office. Entry through a rear window.',
-    closedAt: t('2026-11-14 10:30'), closedBy: 'mokoena' },
-  { id: 'INC-0143', title: 'Staff entrance altercation', type: 'Assault', severity: 'Critical', status: 'Closed',
-    location: 'Sandton City staff entrance, Sandton', occurredAt: t('2026-11-02 19:05'), createdAt: t('2026-11-02 19:30'),
-    reporterId: 'naledi', description: 'Physical altercation between two contractors at the staff entrance. Medical assistance arranged.',
-    closedAt: t('2026-11-12 11:00'), closedBy: 'mokoena' },
-  { id: 'INC-0142', title: 'Fuel depot cash box theft', type: 'Theft', severity: 'Medium', status: 'Open',
-    location: 'Fuel depot, Alberton, Johannesburg', occurredAt: t('2026-11-04 22:30'), createdAt: t('2026-11-05 07:10'),
-    reporterId: 'ndlovu', description: 'Cash box missing from the forecourt kiosk. Till slip and cash-up sheet photographed.' },
+/** The signed-in demo user. Switching users is how a judge accepts a handover as the recipient. Real permissions are enforced by the backend. */
+export const session = { userId: 'mokoena' };
+export const me = () => PEOPLE[session.userId];
+export const setUser = (id: string) => { if (PEOPLE[id]) session.userId = id; };
+export const demoUsers = () => Object.values(PEOPLE).filter((p) => p.orgId === 'metro');
+export const orgMembers = (orgId: string) => Object.values(PEOPLE).filter((p) => p.orgId === orgId);
+
+/* ------------------------------------------------------------------ seed */
+export const FIREARMS: Firearm[] = [];
+export const DOCS: Doc[] = [];
+export const HANDOVERS: Handover[] = [];
+export const INSPECTIONS: Inspection[] = [];
+export const AUDIT: AuditEvent[] = [];
+
+const INSPECTION_INTERVAL_DAYS = 90;
+const EXPIRY_WARNING_DAYS = 60;
+
+interface FSeed { n: number; make: string; model: string; calibre: string; status: FirearmStatus; reg: number; lic: number; noLicence?: boolean; noPurchase?: boolean }
+const F_SEEDS: FSeed[] = [
+  { n: 1, make: 'Glock', model: '17 Gen4', calibre: '9mm Parabellum', status: 'Active', reg: 160, lic: 300 },
+  { n: 2, make: 'CZ', model: 'P-10 C', calibre: '9mm Parabellum', status: 'Active', reg: 150, lic: 240 },
+  { n: 3, make: 'Taurus', model: 'G3', calibre: '9mm Parabellum', status: 'In armoury', reg: 140, lic: 210, noPurchase: true },
+  { n: 4, make: 'Smith & Wesson', model: 'M&P9', calibre: '9mm Parabellum', status: 'Active', reg: 135, lic: 18 },
+  { n: 5, make: 'Beretta', model: '92FS', calibre: '9mm Parabellum', status: 'Active', reg: 130, lic: 400 },
+  { n: 6, make: 'Mossberg', model: '500', calibre: '12 gauge', status: 'In armoury', reg: 125, lic: 180, noPurchase: true },
+  { n: 7, make: 'Remington', model: '870', calibre: '12 gauge', status: 'Active', reg: 120, lic: 41 },
+  { n: 8, make: 'Glock', model: '19', calibre: '9mm Parabellum', status: 'Active', reg: 90, lic: 330 },
+  { n: 9, make: 'CZ', model: '75 B', calibre: '9mm Parabellum', status: 'Under inspection', reg: 110, lic: 270 },
+  { n: 10, make: 'Taurus', model: 'PT92', calibre: '9mm Parabellum', status: 'Active', reg: 100, lic: -6 },
+  { n: 11, make: 'Ruger', model: 'SR9', calibre: '9mm Parabellum', status: 'Awaiting documentation', reg: 21, lic: 0, noLicence: true },
+  { n: 12, make: 'Glock', model: '17 Gen5', calibre: '9mm Parabellum', status: 'Active', reg: 75, lic: 190 },
 ];
+const fid = (n: number) => `F-${String(n).padStart(4, '0')}`;
 
-// ---- evidence ----
-export const EVIDENCE: Evidence[] = [
-  { id: 'EVD-00262', incidentId: 'INC-0142', fileName: 'CashUp_Sheet_04Nov.jpg', kind: 'PaperDocumentPhoto', size: '2.4 MB',
-    description: 'Photographed cash-up sheet and till slip.', capturedAt: t('2026-11-05 07:30'), addedBy: 'ndlovu',
-    registration: 'registered', registeredAt: t('2026-11-05 07:36'), custodianId: 'ndlovu' },
-  { id: 'EVD-00270', incidentId: 'INC-0143', fileName: 'StaffEntrance_CCTV.mp4', kind: 'Video', size: '118.4 MB',
-    description: 'CCTV clip of the staff entrance, 19:02 to 19:09.', capturedAt: t('2026-11-02 19:40'), addedBy: 'naledi',
-    registration: 'registered', registeredAt: t('2026-11-02 19:44'), custodianId: 'ndlovu',
-    verifiedAt: t('2026-11-09 09:15'), verifiedBy: 'ndlovu' },
-  { id: 'EVD-00274', incidentId: 'INC-0144', fileName: 'RearWindow_Entry.jpg', kind: 'Photograph', size: '4.1 MB',
-    description: 'Rear window showing the point of entry.', capturedAt: t('2026-11-06 06:30'), addedBy: 'ndlovu',
-    registration: 'registered', registeredAt: t('2026-11-06 06:34'), custodianId: 'mokoena' },
-  { id: 'EVD-00275', incidentId: 'INC-0144', fileName: 'SecurityLog_Scan.jpg', kind: 'PaperDocumentPhoto', size: '3.0 MB',
-    description: 'Photographed overnight patrol log.', capturedAt: t('2026-11-06 06:50'), addedBy: 'ndlovu',
-    registration: 'registered', registeredAt: t('2026-11-06 06:55'), custodianId: 'mokoena',
-    verifiedAt: t('2026-11-13 14:20'), verifiedBy: 'mokoena' },
-  { id: 'EVD-00278', incidentId: 'INC-0145', fileName: 'RollerDoor_Damage.jpg', kind: 'Photograph', size: '3.6 MB',
-    description: 'Damaged roller door before repair.', capturedAt: t('2026-11-10 07:20'), addedBy: 'mokoena',
-    registration: 'registered', registeredAt: t('2026-11-10 07:26'), custodianId: 'mokoena' },
-  { id: 'EVD-00280', incidentId: 'INC-0146', fileName: 'Perimeter_Vehicle.jpg', kind: 'Photograph', size: '3.3 MB',
-    description: 'Unmarked vehicle along the east fence.', capturedAt: t('2026-11-17 18:42'), addedBy: 'ndlovu',
-    registration: 'registered', registeredAt: t('2026-11-17 18:47'), custodianId: 'ndlovu' },
-  { id: 'EVD-00281', incidentId: 'INC-0147', fileName: 'CCTV_Footage.mp4', kind: 'Video', size: '42.8 MB',
-    description: 'Warehouse CCTV footage covering the entry point.', capturedAt: t('2026-11-18 02:15'), addedBy: 'naledi',
-    registration: 'registered', registeredAt: t('2026-11-18 02:16'), custodianId: 'mokoena',
-    verifiedAt: t('2026-11-18 02:25'), verifiedBy: 'mokoena' },
-  { id: 'EVD-00282', incidentId: 'INC-0147', fileName: 'IncidentReport_Page1.jpg', kind: 'PaperDocumentPhoto', size: '2.9 MB',
-    description: 'Photographed handwritten incident report.', capturedAt: t('2026-11-18 03:00'), addedBy: 'naledi',
-    registration: 'registered', registeredAt: t('2026-11-18 03:05'), custodianId: 'naledi' },
-  { id: 'EVD-00283', incidentId: 'INC-0149', fileName: 'Access_Register_Page.jpg', kind: 'PaperDocumentPhoto', size: '2.7 MB',
-    description: 'Gate access register for 21 November.', capturedAt: t('2026-11-21 21:52'), addedBy: 'mokoena',
-    registration: 'registered', registeredAt: t('2026-11-21 22:01'), custodianId: 'mokoena' },
-  { id: 'EVD-00284', incidentId: 'INC-0148', fileName: 'Vehicle_Damage_Rear.jpg', kind: 'Photograph', size: '3.8 MB',
-    description: 'Rear quarter panel and broken mirror.', capturedAt: t('2026-11-21 23:10'), addedBy: 'naledi',
-    registration: 'registered', registeredAt: t('2026-11-21 23:14'), custodianId: 'naledi' },
-  { id: 'EVD-00285', incidentId: 'INC-0150', fileName: 'Lab2_Scene.jpg', kind: 'Photograph', size: '3.1 MB',
-    description: 'Lab 2 workbench where the laptop was kept.', capturedAt: t('2026-11-22 06:58'), addedBy: 'naledi',
-    registration: 'ready', custodianId: 'naledi' },
-];
+function docContent(f: Firearm, kind: string, extra: string) {
+  return `SENTINEL DEMONSTRATION DOCUMENT\nFictional record for ${f.id}. Not a real document.\nType: ${kind}\n${extra}\nOrganisation: ${ORGS[f.orgId].name}\n`;
+}
 
-// ---- transfers ----
-export const TRANSFERS: Transfer[] = [
-  { id: 'TRF-0041', evidenceId: 'EVD-00270', incidentId: 'INC-0143', fromId: 'naledi', toId: 'ndlovu',
-    reason: 'Statement comparison for the investigation.', requestedAt: t('2026-11-03 08:00'), status: 'Accepted', respondedAt: t('2026-11-03 09:10') },
-  { id: 'TRF-0043', evidenceId: 'EVD-00274', incidentId: 'INC-0144', fromId: 'ndlovu', toId: 'mokoena',
-    reason: 'Supervisor review before closure.', requestedAt: t('2026-11-11 09:00'), status: 'Accepted', respondedAt: t('2026-11-11 09:40') },
-  { id: 'TRF-0044', evidenceId: 'EVD-00275', incidentId: 'INC-0144', fromId: 'ndlovu', toId: 'mokoena',
-    reason: 'Supervisor review before closure.', requestedAt: t('2026-11-11 09:00'), status: 'Accepted', respondedAt: t('2026-11-11 09:42') },
-  { id: 'TRF-0046', evidenceId: 'EVD-00278', incidentId: 'INC-0145', fromId: 'naledi', toId: 'mokoena',
-    reason: 'Hand over to site supervisor.', requestedAt: t('2026-11-10 10:00'), status: 'Accepted', respondedAt: t('2026-11-10 10:30') },
-  { id: 'TRF-0049', evidenceId: 'EVD-00281', incidentId: 'INC-0147', fromId: 'naledi', toId: 'mokoena',
-    reason: 'Further forensic analysis and case preparation.', requestedAt: t('2026-11-18 02:20'), status: 'Accepted', respondedAt: t('2026-11-18 02:24') },
-  { id: 'TRF-0052', evidenceId: 'EVD-00282', incidentId: 'INC-0147', fromId: 'naledi', toId: 'mokoena',
-    reason: 'Supervisor review of the handwritten report.', requestedAt: t('2026-11-21 14:00'), status: 'Pending Acceptance' },
-  { id: 'TRF-0053', evidenceId: 'EVD-00283', incidentId: 'INC-0149', fromId: 'mokoena', toId: 'ndlovu',
-    reason: 'Handwriting comparison with the visitor log.', requestedAt: t('2026-11-21 22:30'), status: 'Pending Acceptance' },
-  { id: 'TRF-0054', evidenceId: 'EVD-00280', incidentId: 'INC-0146', fromId: 'ndlovu', toId: 'naledi',
-    reason: 'Hand over for follow-up patrol records.', requestedAt: t('2026-11-22 06:45'), status: 'Pending Acceptance' },
-];
+let docN = 0;
+const mkDoc = (f: Firearm, kind: DocKind, name: string, by: string, at: Date, expiresAt?: Date, extra = ''): Doc => {
+  const content = docContent(f, kind, `${extra}${expiresAt ? `Valid until: ${fmtDate(expiresAt)}\n` : ''}`);
+  const d: Doc = {
+    id: `DOC-${String(++docN).padStart(4, '0')}`, firearmId: f.id, name, kind, size: `${(content.length / 1024 + 38).toFixed(0)} KB`, uploadedBy: by, uploadedAt: at, expiresAt,
+    hash: sha256Text(content), hashReal: true, content, commit: { state: 'not-submitted' },
+  };
+  DOCS.push(d);
+  return d;
+};
 
-// ---- derived views ----
-export const evidenceFor = (incidentId: string) => EVIDENCE.filter((e) => e.incidentId === incidentId);
-export const transfersFor = (incidentId: string) => TRANSFERS.filter((x) => x.incidentId === incidentId);
-export const pendingTransfersFor = (incidentId: string) => transfersFor(incidentId).filter((x) => x.status === 'Pending Acceptance');
-export const getIncident = (id: string) => INCIDENTS.find((i) => i.id === id);
-export const isActive = (i: Incident) => i.status === 'Open' || i.status === 'Under Review';
-export const isClosedGroup = (i: Incident) => i.status === 'Resolved' || i.status === 'Closed';
-export const hasPending = (i: Incident) => pendingTransfersFor(i.id).length > 0;
+const ev = (at: Date, actorId: string, action: string, entityType: EntityType, entityId: string, firearmId: string | undefined, detail: string, tone: Tone, prev?: string, next?: string) =>
+  AUDIT.push({ id: '', at, actorId, action, entityType, entityId, firearmId, prev, next, detail, tone });
 
-export interface AttentionItem { incidentId: string; text: string; tone: Tone; at: Date }
-
-export function attentionFor(i: Incident): AttentionItem[] {
-  const out: AttentionItem[] = [];
-  if (i.localSync === 'saved-local') out.push({ incidentId: i.id, text: `${i.id} is saved on this device and not yet synced`, tone: 'amber', at: i.createdAt });
-  for (const e of evidenceFor(i.id)) {
-    if (e.registration !== 'registered') {
-      out.push({ incidentId: i.id, text: `${e.id} is saved but not yet registered`, tone: 'amber', at: e.capturedAt });
+function seed() {
+  // firearms
+  for (const s of F_SEEDS) {
+    const f: Firearm = {
+      id: fid(s.n), orgId: 'metro', make: s.make, model: s.model, serial: `DEMO-SN-${String(s.n * 731 % 100000).padStart(5, '0')}`, calibre: s.calibre,
+      licenceRef: s.noLicence ? 'Pending' : `LIC-DEMO-${String(s.n).padStart(4, '0')}`, status: s.status, custodianId: 'ndlovu',
+      registeredAt: ago(s.reg), updatedAt: ago(s.reg), registeredBy: s.n > 10 ? 'mokoena' : 'ndlovu',
+    };
+    FIREARMS.push(f);
+    ev(f.registeredAt, f.registeredBy, 'Firearm record created', 'firearm', f.id, f.id, `${f.make} ${f.model} registered to the organisation`, 'sage', undefined, 'Registered');
+    if (!s.noLicence) {
+      const d = mkDoc(f, 'Licence', `Licence_${f.licenceRef}.pdf`, f.registeredBy, new Date(f.registeredAt.getTime() + 3600e3), ahead(s.lic), `Licence reference: ${f.licenceRef}\n`);
+      ev(d.uploadedAt, d.uploadedBy, 'Supporting document added', 'document', d.id, f.id, `${d.name} (${d.kind})`, 'steel');
+    }
+    if (!s.noPurchase) {
+      const d = mkDoc(f, 'Purchase record', `Purchase_record_${f.id}.pdf`, f.registeredBy, new Date(f.registeredAt.getTime() + 2 * 3600e3));
+      ev(d.uploadedAt, d.uploadedBy, 'Supporting document added', 'document', d.id, f.id, `${d.name} (${d.kind})`, 'steel');
     }
   }
-  for (const x of pendingTransfersFor(i.id)) {
-    if (x.toId === ME) {
-      out.push({ incidentId: i.id, text: `${x.evidenceId} transfer is waiting for your acceptance`, tone: 'red', at: x.requestedAt });
-    } else if (NOW.getTime() - x.requestedAt.getTime() > 6 * 3600e3) {
-      out.push({ incidentId: i.id, text: `${x.evidenceId} transfer waiting on ${personName(x.toId)}`, tone: 'amber', at: x.requestedAt });
+  FIREARMS.push({
+    id: 'F-0101', orgId: 'cape', make: 'Glock', model: '17 Gen4', serial: 'DEMO-SN-90101', calibre: '9mm Parabellum', licenceRef: 'LIC-DEMO-0101', status: 'Active',
+    custodianId: 'adams', registeredAt: ago(50), updatedAt: ago(50), registeredBy: 'adams',
+  });
+
+  // handovers: [firearm, from, to, daysAgo, hoursAgo, state, reason]
+  type HS = [number, string, string, number, number, HandoverState, string, string?];
+  const hs: HS[] = [
+    [12, 'ndlovu', 'naledi', 40, 0, 'Accepted', 'Issued for the Sandton armed response shift.'],
+    [1, 'ndlovu', 'naledi', 60, 0, 'Accepted', 'Issued for the Sandton armed response shift.'],
+    [2, 'ndlovu', 'khumalo', 55, 0, 'Accepted', 'Issued for the Randburg patrol.'],
+    [4, 'ndlovu', 'dube', 50, 0, 'Accepted', 'Issued for the Centurion patrol.'],
+    [10, 'ndlovu', 'khumalo', 80, 0, 'Accepted', 'Issued for the Randburg patrol.'],
+    [10, 'khumalo', 'dube', 12, 0, 'Accepted', 'Reassigned after a roster change.'],
+    [5, 'ndlovu', 'naledi', 70, 0, 'Accepted', 'Issued for the Sandton armed response shift.'],
+    [5, 'naledi', 'khumalo', 9, 0, 'Rejected', 'Roster change.', 'Not on my roster this week. Please check with operations.'],
+    [8, 'ndlovu', 'naledi', 20, 0, 'Accepted', 'Issued for the Sandton armed response shift.'],
+    [3, 'ndlovu', 'dube', 30, 0, 'Accepted', 'Issued for the Centurion patrol.'],
+    [3, 'dube', 'ndlovu', 6, 0, 'Accepted', 'Returned to the armoury after the rotation ended.'],
+    [7, 'ndlovu', 'khumalo', 70, 0, 'Accepted', 'Issued for the Randburg patrol.'],
+    [2, 'khumalo', 'naledi', 15, 0, 'Cancelled', 'Covering a shift swap.'],
+    [12, 'naledi', 'khumalo', 2, 4, 'Awaiting acceptance', 'End of shift handover to the Randburg team.'],
+    [7, 'khumalo', 'dube', 0, 3, 'Awaiting acceptance', 'Weekend cover at Centurion.'],
+    [6, 'ndlovu', 'naledi', 0, 1, 'Awaiting acceptance', 'Issued for the Sandton site guard post.'],
+  ];
+  const sorted = hs.map((h) => ({ h, at: ago(h[3], h[4]) })).sort((a, b) => a.at.getTime() - b.at.getTime());
+  sorted.forEach(({ h, at }, i) => {
+    const [n, from, to, , , state, reason, rej] = h;
+    const x: Handover = { id: `HND-${String(i + 1).padStart(4, '0')}`, firearmId: fid(n), fromId: from, toId: to, requestedBy: from, reason, requestedAt: at, state };
+    const f = FIREARMS.find((q) => q.id === x.firearmId)!;
+    ev(at, from, 'Handover requested', 'handover', x.id, f.id, `${f.id} from ${personName(from)} to ${personName(to)}`, 'amber', undefined, 'Awaiting acceptance');
+    if (state !== 'Awaiting acceptance') {
+      x.respondedAt = new Date(at.getTime() + (state === 'Cancelled' ? 30 : 50) * 60e3);
+      x.respondedBy = state === 'Cancelled' ? from : to;
+      if (rej) x.rejectReason = rej;
+      const act = { Accepted: 'Handover accepted', Rejected: 'Handover rejected', Cancelled: 'Handover cancelled' }[state as 'Accepted'];
+      const tone: Tone = state === 'Accepted' ? 'sage' : state === 'Rejected' ? 'red' : 'steel';
+      ev(x.respondedAt, x.respondedBy, act, 'handover', x.id, f.id,
+        state === 'Accepted' ? `${f.id} now held by ${personName(to)}` : `${f.id} stays with ${personName(from)}`, tone, 'Awaiting acceptance', state);
+      if (state === 'Accepted') { f.custodianId = to; f.updatedAt = x.respondedAt; }
     }
+    HANDOVERS.push(x);
+  });
+  // A deliberate inconsistency for the demo: F-0010's recorded custodian does not match its last accepted handover.
+  FIREARMS.find((f) => f.id === 'F-0010')!.custodianId = 'khumalo';
+
+  // inspections: [firearm, daysAgo, inspector, outcome, notes, withReport, status]
+  type IS = [number, number, string, InspectionOutcome, string, boolean, ('Completed' | 'Incomplete')?];
+  const is: IS[] = [
+    [1, 30, 'pillay', 'Satisfactory', 'Records match. Storage and handling log reviewed.', true], [1, 120, 'pillay', 'Satisfactory', 'Routine quarterly inspection.', true],
+    [2, 45, 'pillay', 'Satisfactory', 'Records match the register.', false], [2, 135, 'pillay', 'Satisfactory', 'Routine quarterly inspection.', true],
+    [3, 100, 'pillay', 'Satisfactory', 'Armoury storage check.', true], [4, 60, 'mokoena', 'Satisfactory', 'Spot check by operations.', true],
+    [5, 20, 'pillay', 'Follow-up required', 'Holster issue noted. Replacement requested from the armoury.', true], [5, 110, 'pillay', 'Satisfactory', 'Routine quarterly inspection.', true],
+    [6, 130, 'pillay', 'Satisfactory', 'Armoury storage check.', true], [7, 85, 'pillay', 'Satisfactory', 'Routine quarterly inspection.', true],
+    [8, 10, 'pillay', 'Satisfactory', 'Records match the register.', true], [9, 2, 'pillay', 'Pending', '', false, 'Incomplete'],
+    [9, 95, 'pillay', 'Satisfactory', 'Routine quarterly inspection.', true], [10, 95, 'pillay', 'Satisfactory', 'Routine quarterly inspection.', true],
+    [12, 50, 'pillay', 'Satisfactory', 'Records match the register.', true],
+  ];
+  is.sort((a, b) => b[1] - a[1]).forEach((r, i) => {
+    const [n, d, who, outcome, notes, rep, st = 'Completed'] = r;
+    const f = FIREARMS.find((q) => q.id === fid(n))!;
+    const at = ago(d);
+    const x: Inspection = { id: `INS-${String(i + 1).padStart(4, '0')}`, firearmId: f.id, inspectorId: who, at, outcome, notes, docIds: [], status: st, nextDue: st === 'Completed' ? new Date(at.getTime() + INSPECTION_INTERVAL_DAYS * 86400e3) : undefined };
+    if (rep) {
+      const doc = mkDoc(f, 'Inspection report', `Inspection_${x.id}.pdf`, who, new Date(at.getTime() + 3600e3), undefined, `Inspection: ${x.id}\nOutcome: ${outcome}\n`);
+      x.docIds.push(doc.id);
+      ev(doc.uploadedAt, who, 'Supporting document added', 'document', doc.id, f.id, `${doc.name} (${doc.kind})`, 'steel');
+    }
+    INSPECTIONS.push(x);
+    ev(at, who, st === 'Completed' ? 'Inspection recorded' : 'Inspection started', 'inspection', x.id, f.id, `${f.id}: ${outcome}`, st === 'Completed' ? 'sage' : 'amber', undefined, st);
+  });
+  // A duplicate administrative event, for the discrepancy checks to find.
+  const dupe = INSPECTIONS.find((x) => x.firearmId === 'F-0008')!;
+  ev(new Date(dupe.at.getTime() + 40e3), dupe.inspectorId, 'Inspection recorded', 'inspection', dupe.id, dupe.firearmId, `${dupe.firearmId}: ${dupe.outcome}`, 'sage', undefined, 'Completed');
+
+  // integrity verifications, one of which failed
+  const verifs: [string, number, string, 'match' | 'mismatch'][] = [['F-0001', 25, 'pillay', 'match'], ['F-0012', 14, 'mokoena', 'match'], ['F-0007', 5, 'pillay', 'mismatch']];
+  for (const [fi, d, who, result] of verifs) {
+    const doc = DOCS.find((x) => x.firearmId === fi && x.kind === 'Licence')!;
+    doc.lastVerified = { at: ago(d), by: who, result };
+    ev(ago(d), who, 'Integrity verification performed', 'verification', doc.id, fi, `${doc.name}: ${result === 'match' ? 'hash match' : 'HASH MISMATCH'}`, result === 'match' ? 'sage' : 'red', undefined, result === 'match' ? 'Match' : 'Mismatch');
   }
+
+  AUDIT.sort((a, b) => a.at.getTime() - b.at.getTime()).forEach((e, i) => { e.id = `AUD-${String(i + 1).padStart(4, '0')}`; });
+}
+seed();
+
+/* ------------------------------------------------------------------ queries (always scoped to an organisation) */
+export const orgOf = () => me().orgId;
+export const firearmsFor = (orgId = orgOf()) => FIREARMS.filter((f) => f.orgId === orgId);
+export const getFirearm = (id: string) => FIREARMS.find((f) => f.id === id && f.orgId === orgOf());
+export const docsFor = (firearmId: string) => DOCS.filter((d) => d.firearmId === firearmId);
+export const getDoc = (id: string) => DOCS.find((d) => d.id === id && getFirearm(d.firearmId));
+export const handoversFor = (firearmId: string) => HANDOVERS.filter((h) => h.firearmId === firearmId).sort((a, b) => b.requestedAt.getTime() - a.requestedAt.getTime());
+export const orgHandovers = () => HANDOVERS.filter((h) => getFirearm(h.firearmId)).sort((a, b) => b.requestedAt.getTime() - a.requestedAt.getTime());
+export const getHandover = (id: string) => orgHandovers().find((h) => h.id === id);
+export const pendingHandovers = () => orgHandovers().filter((h) => h.state === 'Awaiting acceptance');
+export const pendingFor = (firearmId: string) => HANDOVERS.find((h) => h.firearmId === firearmId && h.state === 'Awaiting acceptance');
+export const incomingHandovers = () => pendingHandovers().filter((h) => h.toId === me().id);
+export const outgoingHandovers = () => pendingHandovers().filter((h) => h.fromId === me().id || h.requestedBy === me().id);
+export const inspectionsFor = (firearmId: string) => INSPECTIONS.filter((x) => x.firearmId === firearmId).sort((a, b) => b.at.getTime() - a.at.getTime());
+export const orgInspections = () => INSPECTIONS.filter((x) => getFirearm(x.firearmId)).sort((a, b) => b.at.getTime() - a.at.getTime());
+export const orgAudit = () => AUDIT.filter((e) => !e.firearmId || getFirearm(e.firearmId)).sort((a, b) => b.at.getTime() - a.at.getTime());
+export const auditForFirearm = (id: string) => AUDIT.filter((e) => e.firearmId === id).sort((a, b) => a.at.getTime() - b.at.getTime());
+
+export interface InspectionStatus { firearmId: string; state: 'current' | 'due-soon' | 'overdue' | 'never' | 'incomplete'; last?: Inspection; due?: Date; daysOverdue?: number }
+export function inspectionStatus(firearmId: string): InspectionStatus {
+  const list = inspectionsFor(firearmId);
+  const done = list.find((x) => x.status === 'Completed');
+  const incomplete = list.find((x) => x.status === 'Incomplete');
+  if (!done) return { firearmId, state: incomplete ? 'incomplete' : 'never', last: incomplete };
+  const due = done.nextDue!;
+  const left = daysUntil(due);
+  if (left < 0) return { firearmId, state: 'overdue', last: done, due, daysOverdue: -left };
+  if (incomplete && incomplete.at > done.at) return { firearmId, state: 'incomplete', last: incomplete, due };
+  return { firearmId, state: left <= 14 ? 'due-soon' : 'current', last: done, due };
+}
+export const overdueInspections = () => firearmsFor().map((f) => inspectionStatus(f.id)).filter((s) => s.state === 'overdue' || s.state === 'never');
+export const incompleteInspections = () => orgInspections().filter((x) => x.status === 'Incomplete' || (x.status === 'Completed' && x.docIds.length === 0));
+
+export const REQUIRED_DOCS: DocKind[] = ['Licence', 'Purchase record'];
+export const missingDocsFor = (firearmId: string) => REQUIRED_DOCS.filter((k) => !docsFor(firearmId).some((d) => d.kind === k));
+export const missingDocuments = () => firearmsFor().map((f) => ({ firearm: f, missing: missingDocsFor(f.id) })).filter((x) => x.missing.length > 0);
+export type ExpiryState = 'expired' | 'soon';
+export const expiringDocs = (withinDays = EXPIRY_WARNING_DAYS) =>
+  DOCS.filter((d) => d.expiresAt && getFirearm(d.firearmId) && daysUntil(d.expiresAt) <= withinDays)
+    .map((d) => ({ doc: d, days: daysUntil(d.expiresAt!), state: (daysUntil(d.expiresAt!) < 0 ? 'expired' : 'soon') as ExpiryState }))
+    .sort((a, b) => a.days - b.days);
+export const integrityIssues = () => DOCS.filter((d) => getFirearm(d.firearmId) && d.lastVerified?.result === 'mismatch');
+
+export interface Discrepancy { id: string; kind: string; firearmId: string; text: string; refs: string[]; tone: Tone }
+/** Possible administrative inconsistencies for human review. None of these is a finding of misconduct. */
+export function discrepancies(): Discrepancy[] {
+  const out: Discrepancy[] = [];
+  for (const h of pendingHandovers()) {
+    const hrs = hoursSince(h.requestedAt);
+    if (hrs > 24) out.push({ id: `d-ack-${h.id}`, kind: 'Missing acknowledgement', firearmId: h.firearmId, tone: 'amber', refs: [h.id, h.firearmId],
+      text: `${h.id}: ${personName(h.toId)} has not responded to a handover requested ${Math.round(hrs)} hours ago. ${h.firearmId} is still recorded with ${personName(h.fromId)}.` });
+  }
+  for (const f of firearmsFor()) {
+    const last = handoversFor(f.id).filter((h) => h.state === 'Accepted').sort((a, b) => (b.respondedAt?.getTime() ?? 0) - (a.respondedAt?.getTime() ?? 0))[0];
+    if (last && last.toId !== f.custodianId) out.push({ id: `d-cust-${f.id}`, kind: 'Inconsistent custody record', firearmId: f.id, tone: 'red', refs: [f.id, last.id],
+      text: `${f.id} is recorded with ${personName(f.custodianId)}, but its last accepted handover (${last.id}) was to ${personName(last.toId)}.` });
+  }
+  const seen = new Map<string, AuditEvent>();
+  for (const e of orgAudit().slice().reverse()) {
+    const k = `${e.action}|${e.entityId}|${e.actorId}`;
+    const p = seen.get(k);
+    if (p && Math.abs(e.at.getTime() - p.at.getTime()) < 120e3 && e.action !== 'Integrity verification performed')
+      out.push({ id: `d-dup-${e.id}`, kind: 'Duplicate administrative event', firearmId: e.firearmId ?? '', tone: 'amber', refs: [p.id, e.id, e.entityId],
+        text: `${p.id} and ${e.id} both record "${e.action}" for ${e.entityId} by ${personName(e.actorId)} within two minutes.` });
+    seen.set(k, e);
+  }
+  for (const x of orgInspections()) {
+    if (x.status === 'Completed' && x.docIds.length === 0) out.push({ id: `d-idoc-${x.id}`, kind: 'Missing inspection documentation', firearmId: x.firearmId, tone: 'amber', refs: [x.id, x.firearmId],
+      text: `${x.id} for ${x.firearmId} is recorded as completed but has no supporting report attached.` });
+    if (x.status === 'Incomplete') out.push({ id: `d-inc-${x.id}`, kind: 'Incomplete inspection record', firearmId: x.firearmId, tone: 'amber', refs: [x.id, x.firearmId],
+      text: `${x.id} for ${x.firearmId} was started ${fmtDate(x.at)} and has no outcome or notes yet.` });
+  }
+  for (const d of integrityIssues()) out.push({ id: `d-hash-${d.id}`, kind: 'Integrity verification issue', firearmId: d.firearmId, tone: 'red', refs: [d.id, d.firearmId],
+    text: `${d.name} (${d.firearmId}) failed its last integrity check on ${fmtDate(d.lastVerified!.at)}. The file no longer matches the recorded hash.` });
   return out;
 }
-export const allAttention = () => INCIDENTS.flatMap(attentionFor).sort((a, b) => b.at.getTime() - a.at.getTime());
 
-export function buildTimeline(incidentId: string): TimelineEvent[] {
-  const inc = getIncident(incidentId);
-  if (!inc) return [];
-  const ev: TimelineEvent[] = [];
-  ev.push({ id: `${inc.id}-created`, at: inc.createdAt, kind: 'incident', title: 'Incident created', detail: inc.title,
-    actor: personName(inc.reporterId), source: inc.localSync && inc.localSync !== 'synced' ? 'local' : 'backend', tone: 'sage', incidentId: inc.id });
-  if (inc.syncedAt) {
-    ev.push({ id: `${inc.id}-sync`, at: inc.syncedAt, kind: 'sync', title: 'Synced to server (simulated)', detail: `${inc.id} and its evidence files`,
-      actor: 'Sentinel', source: 'backend', tone: 'steel', incidentId: inc.id });
+export interface AttentionItem { id: string; text: string; sub: string; tone: Tone; at: Date; go: { k: 'handovers' } | { k: 'firearm'; id: string; tab?: string } | { k: 'inspections' } }
+export function attention(): AttentionItem[] {
+  const out: AttentionItem[] = [];
+  for (const h of pendingHandovers()) {
+    const mine = h.toId === me().id;
+    out.push({ id: h.id, text: mine ? `${h.firearmId} handover is waiting for your acceptance` : `${h.firearmId} handover waiting on ${personName(h.toId)}`,
+      sub: 'Handover awaiting acceptance', tone: mine ? 'red' : hoursSince(h.requestedAt) > 24 ? 'amber' : 'steel', at: h.requestedAt, go: { k: 'handovers' } });
   }
-  for (const e of evidenceFor(inc.id)) {
-    ev.push({ id: `${e.id}-cap`, at: e.capturedAt, kind: 'capture', title: 'Evidence captured', detail: `${e.fileName} saved on device`,
-      actor: personName(e.addedBy), source: 'local', tone: 'steel', incidentId: inc.id, evidenceId: e.id });
-    ev.push({ id: `${e.id}-hash`, at: new Date(e.capturedAt.getTime() + 60000), kind: 'hash', title: 'Hash generated',
-      detail: `SHA-256 ${shortHash(evHash(e))}`, actor: personName(e.addedBy), source: 'local', tone: 'steel', incidentId: inc.id, evidenceId: e.id });
-    if (e.registeredAt) {
-      ev.push({ id: `${e.id}-reg`, at: e.registeredAt, kind: 'register', title: 'Registered (simulated)',
-        detail: `${e.id} integrity record, held by ${personName(e.addedBy)}`, actor: personName(e.addedBy), source: 'chain', tone: 'sage', incidentId: inc.id, evidenceId: e.id });
-    }
-    if (e.verifiedAt && e.verifiedBy) {
-      ev.push({ id: `${e.id}-ver`, at: e.verifiedAt, kind: 'verify', title: 'Integrity verified (simulated)',
-        detail: `${e.id} hash match`, actor: personName(e.verifiedBy), source: 'chain', tone: 'sage', incidentId: inc.id, evidenceId: e.id });
-    }
-  }
-  for (const x of transfersFor(inc.id)) {
-    ev.push({ id: `${x.id}-req`, at: x.requestedAt, kind: 'transfer-req', title: 'Transfer requested',
-      detail: `${x.evidenceId} to ${personName(x.toId)}`, actor: personName(x.fromId), source: 'chain', tone: 'amber', incidentId: inc.id, evidenceId: x.evidenceId });
-    if ((x.status === 'Rejected' || x.status === 'Cancelled') && x.respondedAt) {
-      const rej = x.status === 'Rejected';
-      ev.push({ id: `${x.id}-no`, at: x.respondedAt, kind: 'transfer-no', title: rej ? 'Transfer rejected' : 'Transfer cancelled',
-        detail: rej ? `${x.evidenceId} stays with ${personName(x.fromId)}${x.rejectReason ? `. Reason: ${x.rejectReason}` : ''}` : `${x.evidenceId} stays with ${personName(x.fromId)}`,
-        actor: personName(rej ? x.toId : x.fromId), source: 'chain', tone: rej ? 'red' : 'steel', incidentId: inc.id, evidenceId: x.evidenceId });
-    }
-    if (x.status === 'Accepted' && x.respondedAt) {
-      ev.push({ id: `${x.id}-ok`, at: x.respondedAt, kind: 'transfer-ok', title: 'Transfer accepted',
-        detail: `${x.evidenceId} now held by ${personName(x.toId)}`, actor: personName(x.toId), source: 'chain', tone: 'sage', incidentId: inc.id, evidenceId: x.evidenceId });
-    }
-  }
-  if (inc.closedAt && inc.closedBy) {
-    ev.push({ id: `${inc.id}-closed`, at: inc.closedAt, kind: 'close', title: 'Incident closed', detail: inc.title,
-      actor: personName(inc.closedBy), source: 'backend', tone: 'sage', incidentId: inc.id });
-  }
-  return ev.sort((a, b) => a.at.getTime() - b.at.getTime());
+  for (const s of overdueInspections()) out.push({ id: `o-${s.firearmId}`, text: s.state === 'never' ? `${s.firearmId} has no inspection on record` : `${s.firearmId} inspection overdue by ${s.daysOverdue} days`,
+    sub: 'Overdue inspection', tone: 'red', at: s.due ?? getFirearm(s.firearmId)!.registeredAt, go: { k: 'firearm', id: s.firearmId, tab: 'inspections' } });
+  for (const m of missingDocuments()) out.push({ id: `m-${m.firearm.id}`, text: `${m.firearm.id} is missing: ${m.missing.join(', ').toLowerCase()}`, sub: 'Missing documentation', tone: 'amber', at: m.firearm.updatedAt, go: { k: 'firearm', id: m.firearm.id, tab: 'documents' } });
+  for (const e of expiringDocs(30)) out.push({ id: `e-${e.doc.id}`, text: e.state === 'expired' ? `${e.doc.firearmId} ${e.doc.kind.toLowerCase()} expired ${-e.days} days ago` : `${e.doc.firearmId} ${e.doc.kind.toLowerCase()} expires in ${e.days} days`,
+    sub: 'Document expiry', tone: e.state === 'expired' ? 'red' : 'amber', at: e.doc.expiresAt!, go: { k: 'firearm', id: e.doc.firearmId, tab: 'documents' } });
+  for (const d of integrityIssues()) out.push({ id: `i-${d.id}`, text: `${d.name} no longer matches its recorded hash`, sub: 'Integrity verification issue', tone: 'red', at: d.lastVerified!.at, go: { k: 'firearm', id: d.firearmId, tab: 'documents' } });
+  const rank = (t: Tone) => (t === 'red' ? 0 : t === 'amber' ? 1 : 2);
+  return out.sort((a, b) => rank(a.tone) - rank(b.tone) || b.at.getTime() - a.at.getTime());
 }
 
-export const allActivity = () =>
-  INCIDENTS.flatMap((i) => buildTimeline(i.id))
-    .filter((e) => e.kind !== 'hash')
-    .sort((a, b) => b.at.getTime() - a.at.getTime());
-
-export const kindLabel: Record<EvidenceKind, string> = {
-  Video: 'Video', Photograph: 'Photograph', Document: 'Document', PaperDocumentPhoto: 'Photographed paper document', Audio: 'Audio', Other: 'Other file',
+/* ------------------------------------------------------------------ actions. Each one records an audit event. */
+const audit = (action: string, entityType: EntityType, entityId: string, firearmId: string | undefined, detail: string, tone: Tone, prev?: string, next?: string) => {
+  const e: AuditEvent = { id: `AUD-${String(AUDIT.length + 1).padStart(4, '0')}`, at: clock(), actorId: me().id, action, entityType, entityId, firearmId, prev, next, detail, tone };
+  AUDIT.push(e);
+  return e;
 };
-export const INCIDENT_TYPES = ['Theft', 'Burglary', 'Vandalism', 'Assault', 'Property damage', 'Access violation', 'Suspicious activity'];
-export const SEVERITIES: Severity[] = ['Low', 'Medium', 'High', 'Critical'];
+const nextId = (prefix: string, list: { id: string }[]) => `${prefix}-${String(Math.max(0, ...list.filter((x) => x.id.startsWith(prefix)).map((x) => Number(x.id.slice(prefix.length + 1)))) + 1).padStart(4, '0')}`;
+const canManage = () => me().role === 'Supervisor' || me().role === 'Armourer';
 
-// ---- session store: incidents created in the prototype are added here ----
-export const nextIncidentId = () => `INC-${String(Math.max(...INCIDENTS.map((i) => Number(i.id.slice(4)))) + 1).padStart(4, '0')}`;
-export const nextEvidenceNumber = () => Math.max(...EVIDENCE.map((e) => Number(e.id.slice(4)))) + 1;
-export function addIncident(inc: Incident, evidence: Evidence[]) {
-  INCIDENTS.unshift(inc);
-  EVIDENCE.push(...evidence);
+export const FIREARM_STATUSES: FirearmStatus[] = ['Active', 'In armoury', 'Under inspection', 'Awaiting documentation', 'Withdrawn'];
+export const statusTone: Record<FirearmStatus, Tone> = { Active: 'sage', 'In armoury': 'steel', 'Under inspection': 'amber', 'Awaiting documentation': 'amber', Withdrawn: 'muted' };
+
+export function registerFirearm(i: { make: string; model: string; serial: string; calibre: string; licenceRef: string; status: FirearmStatus; custodianId: string }): Firearm {
+  if (!canManage()) throw new Error('Only a supervisor or armourer can register a firearm.');
+  const n = Math.max(...FIREARMS.filter((f) => f.id !== 'F-0101').map((f) => Number(f.id.slice(2)))) + 1;
+  const now = clock();
+  const f: Firearm = { id: fid(n), orgId: orgOf(), ...i, licenceRef: i.licenceRef.trim() || 'Pending', registeredAt: now, updatedAt: now, registeredBy: me().id };
+  FIREARMS.push(f);
+  audit('Firearm record created', 'firearm', f.id, f.id, `${f.make} ${f.model} registered to the organisation`, 'sage', undefined, 'Registered');
+  return f;
 }
-// ---- custody transfer actions (simulated; nothing is sent anywhere) ----
-export const pendingTransferForEvidence = (evidenceId: string) => TRANSFERS.find((x) => x.evidenceId === evidenceId && x.status === 'Pending Acceptance');
-/** Why this evidence cannot be transferred by the signed-in user right now, or null if it can. */
-export function transferBlockReason(e: Evidence): string | null {
-  const inc = getIncident(e.incidentId);
-  if (inc && isClosedGroup(inc)) return 'This incident is closed, so custody cannot change.';
-  if (e.registration !== 'registered') return 'Only registered evidence can be transferred. Register it first.';
-  if (e.custodianId !== ME) return `Only the current custodian (${personName(e.custodianId)}) can request a transfer.`;
-  if (pendingTransferForEvidence(e.id)) return 'A transfer is already pending for this evidence.';
+export const serialUsed = (s: string) => FIREARMS.some((f) => f.orgId === orgOf() && f.serial.toLowerCase() === s.trim().toLowerCase());
+export const canViewSerial = () => me().role === 'Supervisor' || me().role === 'Armourer' || me().role === 'Inspector';
+export const maskSerial = (s: string) => `${'•'.repeat(Math.max(0, s.length - 3))}${s.slice(-3)}`;
+
+export function addDocument(i: { firearmId: string; kind: DocKind; name: string; size: string; hash: string; expiresAt?: Date }): Doc {
+  if (!getFirearm(i.firearmId)) throw new Error('Firearm not found.');
+  const d: Doc = { id: nextId('DOC', DOCS), firearmId: i.firearmId, name: i.name, kind: i.kind, size: i.size, uploadedBy: me().id, uploadedAt: clock(), expiresAt: i.expiresAt, hash: i.hash, hashReal: true, commit: { state: 'not-submitted' } };
+  DOCS.push(d);
+  const f = getFirearm(i.firearmId)!; f.updatedAt = d.uploadedAt;
+  audit('Supporting document added', 'document', d.id, f.id, `${d.name} (${d.kind}), hash ${shortHash(d.hash)}`, 'steel');
+  return d;
+}
+/** Original files are kept in memory for this session so they can be checked again. The demo does not store them anywhere else. */
+export const FILES = new Map<string, File>();
+
+export function handoverBlockReason(f: Firearm): string | null {
+  if (f.status === 'Withdrawn') return 'This firearm is withdrawn, so custody cannot change.';
+  if (pendingFor(f.id)) return 'A handover is already awaiting acceptance for this firearm.';
+  if (f.custodianId !== me().id && me().role !== 'Supervisor') return `Only the current custodian (${personName(f.custodianId)}) or a supervisor can start a handover.`;
   return null;
 }
-export function requestTransfer(evidenceId: string, toId: string, reason: string): Transfer {
-  const e = EVIDENCE.find((x) => x.id === evidenceId)!;
-  const n = Math.max(...TRANSFERS.map((x) => Number(x.id.slice(4)))) + 1;
-  const x: Transfer = { id: `TRF-${String(n).padStart(4, '0')}`, evidenceId, incidentId: e.incidentId, fromId: ME, toId, reason, requestedAt: new Date(), status: 'Pending Acceptance' };
-  TRANSFERS.push(x);
+export const eligibleRecipients = (f: Firearm) => orgMembers(orgOf()).filter((p) => canHoldCustody(p) && p.id !== f.custodianId);
+export function requestHandover(firearmId: string, toId: string, reason: string, simulateFail = false): Handover {
+  const f = getFirearm(firearmId);
+  if (!f) throw new Error('Firearm not found.');
+  const why = handoverBlockReason(f);
+  if (why) throw new Error(why);
+  const to = PEOPLE[toId];
+  if (!to || to.orgId !== f.orgId || !canHoldCustody(to) || to.id === f.custodianId) throw new Error('That person cannot receive custody of this firearm.');
+  const h: Handover = { id: nextId('HND', HANDOVERS), firearmId, fromId: f.custodianId, toId, requestedBy: me().id, reason, requestedAt: clock(), state: simulateFail ? 'Failed' : 'Awaiting acceptance' };
+  if (simulateFail) h.failReason = 'The server could not record this request (simulated). Nothing changed.';
+  HANDOVERS.push(h);
+  if (simulateFail) audit('Handover failed', 'handover', h.id, f.id, `${f.id} request to ${personName(toId)} could not be recorded (simulated)`, 'red', undefined, 'Failed');
+  else audit('Handover requested', 'handover', h.id, f.id, `${f.id} from ${personName(h.fromId)} to ${personName(toId)}`, 'amber', 'Requested', 'Awaiting acceptance');
+  return h;
+}
+export function resolveHandover(id: string, outcome: 'Accepted' | 'Rejected' | 'Cancelled', rejectReason?: string) {
+  const h = getHandover(id);
+  if (!h || h.state !== 'Awaiting acceptance') throw new Error('This handover is no longer awaiting acceptance.');
+  const f = getFirearm(h.firearmId)!;
+  if (outcome === 'Accepted' && h.toId !== me().id) throw new Error('Only the intended recipient can accept this handover.');
+  if (outcome === 'Rejected' && h.toId !== me().id && me().role !== 'Supervisor') throw new Error('Only the intended recipient or a supervisor can reject this handover.');
+  if (outcome === 'Cancelled' && h.fromId !== me().id && h.requestedBy !== me().id && me().role !== 'Supervisor') throw new Error('Only the sender or a supervisor can cancel this handover.');
+  if (outcome === 'Accepted' && f.custodianId !== h.fromId) throw new Error('The recorded custodian has changed since this request was made.');
+  h.state = outcome; h.respondedAt = clock(); h.respondedBy = me().id;
+  if (rejectReason) h.rejectReason = rejectReason;
+  if (outcome === 'Accepted') { f.custodianId = h.toId; f.updatedAt = h.respondedAt; }
+  audit({ Accepted: 'Handover accepted', Rejected: 'Handover rejected', Cancelled: 'Handover cancelled' }[outcome], 'handover', h.id, f.id,
+    outcome === 'Accepted' ? `${f.id} now held by ${personName(h.toId)}` : `${f.id} stays with ${personName(h.fromId)}`, outcome === 'Accepted' ? 'sage' : outcome === 'Rejected' ? 'red' : 'steel', 'Awaiting acceptance', outcome);
+}
+
+export function recordInspection(i: { firearmId: string; outcome: InspectionOutcome; notes: string; docId?: string; at: Date }): Inspection {
+  if (me().role !== 'Inspector' && me().role !== 'Supervisor') throw new Error('Only an inspector or supervisor can record an inspection.');
+  const f = getFirearm(i.firearmId)!;
+  const done = i.outcome !== 'Pending' && i.notes.trim().length > 0;
+  const x: Inspection = { id: nextId('INS', INSPECTIONS), firearmId: i.firearmId, inspectorId: me().id, at: i.at, outcome: i.outcome, notes: i.notes.trim(), docIds: i.docId ? [i.docId] : [],
+    status: done ? 'Completed' : 'Incomplete', nextDue: done ? new Date(i.at.getTime() + INSPECTION_INTERVAL_DAYS * 86400e3) : undefined };
+  INSPECTIONS.push(x); f.updatedAt = clock();
+  audit(done ? 'Inspection recorded' : 'Inspection started', 'inspection', x.id, f.id, `${f.id}: ${x.outcome}`, done ? 'sage' : 'amber', undefined, x.status);
   return x;
 }
-export function resolveTransfer(id: string, outcome: 'Accepted' | 'Rejected' | 'Cancelled', rejectReason?: string) {
-  const x = TRANSFERS.find((t) => t.id === id);
-  if (!x || x.status !== 'Pending Acceptance') return;
-  x.status = outcome; x.respondedAt = new Date();
-  if (rejectReason) x.rejectReason = rejectReason;
-  if (outcome === 'Accepted') { const e = EVIDENCE.find((v) => v.id === x.evidenceId); if (e) e.custodianId = x.toId; }
-}
-export const incomingTransfers = () => TRANSFERS.filter((x) => x.status === 'Pending Acceptance' && x.toId === ME);
-export const outgoingTransfers = () => TRANSFERS.filter((x) => x.status === 'Pending Acceptance' && x.fromId === ME);
 
-export const addEvidence = (ev: Evidence[]) => { EVIDENCE.push(...ev); };
-/** Evidence saved on this device whose incident is already on the server, so it only needs uploading. */
-export const pendingUploads = () => EVIDENCE.filter((e) => {
-  if (e.registration !== 'saved-local') return false;
-  const inc = getIncident(e.incidentId);
-  return !(inc?.localSync && inc.localSync !== 'synced');
-});
-export const localQueue = () => INCIDENTS.filter((i) => i.localSync && i.localSync !== 'synced');
-export const evKindFromMime = (mime: string, name: string): EvidenceKind =>
-  mime.startsWith('image/') ? 'Photograph' : mime.startsWith('video/') ? 'Video' : mime.startsWith('audio/') ? 'Audio'
-    : /pdf|text|word|document|sheet/.test(mime) || /\.(pdf|docx?|txt|xlsx?)$/i.test(name) ? 'Document' : 'Other';
+export function recordVerification(docId: string, result: 'match' | 'mismatch') {
+  const d = DOCS.find((x) => x.id === docId)!;
+  d.lastVerified = { at: clock(), by: me().id, result };
+  audit('Integrity verification performed', 'verification', d.id, d.firearmId, `${d.name}: ${result === 'match' ? 'hash match' : 'HASH MISMATCH'}`, result === 'match' ? 'sage' : 'red', undefined, result === 'match' ? 'Match' : 'Mismatch');
+}
+export function recordCommit(docId: string, state: CommitState, ref?: string, error?: string) {
+  const d = DOCS.find((x) => x.id === docId)!;
+  d.commit = { state, ref: ref ?? d.commit.ref, at: clock(), error };
+  const label = { submitted: 'Integrity commitment submitted (simulated)', confirmed: 'Integrity commitment confirmed (simulated)', failed: 'Integrity commitment failed (simulated)', 'not-submitted': 'Integrity commitment reset' }[state];
+  audit(label, 'commitment', d.id, d.firearmId, `${d.name}, hash ${shortHash(d.hash)}${ref ? `, ref ${ref}` : ''}`, state === 'failed' ? 'red' : state === 'confirmed' ? 'sage' : 'steel', undefined, state);
+}
+export const orgId0 = () => me().orgId;
+/** A short list that shows one of each kind of problem before repeating any kind. */
+export function diverse(items: AttentionItem[], n: number): AttentionItem[] {
+  const out: AttentionItem[] = [];
+  const kinds = new Map<string, AttentionItem[]>();
+  for (const i of items) kinds.set(i.sub, [...(kinds.get(i.sub) ?? []), i]);
+  for (let round = 0; out.length < n && round < 4; round++) for (const list of kinds.values()) if (list[round] && out.length < n) out.push(list[round]);
+  const rank = (t: Tone) => (t === 'red' ? 0 : t === 'amber' ? 1 : 2);
+  return out.sort((a, b) => rank(a.tone) - rank(b.tone) || b.at.getTime() - a.at.getTime());
+}
+
+/* ------------------------------------------------------------------ backend hydration */
+/** Replaces the in-memory store with what the backend returned. Used only when the app is connected to a server. */
+export function hydrate(d: { org: Org; people: Person[]; firearms: Firearm[]; docs: Doc[]; handovers: Handover[]; inspections: Inspection[]; audit: AuditEvent[] }, userId: string) {
+  live.on = true;
+  ORGS[d.org.id] = d.org;
+  for (const p of d.people) PEOPLE[p.id] = p;
+  const swap = <T,>(target: T[], next: T[]) => { target.length = 0; target.push(...next); };
+  swap(FIREARMS, d.firearms); swap(DOCS, d.docs); swap(HANDOVERS, d.handovers); swap(INSPECTIONS, d.inspections); swap(AUDIT, d.audit);
+  session.userId = userId;
+}

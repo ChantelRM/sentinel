@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { Icon, type IconName } from './icons';
 import { Logo } from './logos';
-import type { Tone, Severity, IncidentStatus, Registration, SyncSource } from './data';
+import { statusTone, type Tone, type FirearmStatus, type HandoverState, type CommitState, type InspectionStatus } from './data';
 
 export function Chip({ tone = 'muted', children, icon, dot }: { tone?: Tone; children: ReactNode; icon?: IconName; dot?: boolean }) {
   return (
@@ -13,33 +13,25 @@ export function Chip({ tone = 'muted', children, icon, dot }: { tone?: Tone; chi
   );
 }
 
-const statusTone: Record<IncidentStatus, Tone> = { Open: 'steel', 'Under Review': 'amber', Resolved: 'sage', Closed: 'sage' };
-export const StatusChip = ({ status }: { status: IncidentStatus }) => <Chip tone={statusTone[status]} dot>{status}</Chip>;
+export const StatusChip = ({ status }: { status: FirearmStatus }) => <Chip tone={statusTone[status]} dot>{status}</Chip>;
 
-export const sevTone: Record<Severity, Tone> = { Low: 'muted', Medium: 'steel', High: 'amber', Critical: 'red' };
-export const SeverityChip = ({ severity }: { severity: Severity }) => <Chip tone={sevTone[severity]}>{severity}</Chip>;
+const hoTone: Record<HandoverState, { tone: Tone; icon: IconName }> = {
+  Draft: { tone: 'muted', icon: 'doc' }, Requested: { tone: 'steel', icon: 'clock' }, 'Awaiting acceptance': { tone: 'amber', icon: 'clock' },
+  Accepted: { tone: 'sage', icon: 'check' }, Rejected: { tone: 'red', icon: 'x' }, Cancelled: { tone: 'steel', icon: 'x' }, Failed: { tone: 'red', icon: 'alert' },
+};
+export const HandoverChip = ({ state }: { state: HandoverState }) => <Chip tone={hoTone[state].tone} icon={hoTone[state].icon}>{state}</Chip>;
 
-const regMap: Record<Registration, { tone: Tone; label: string }> = {
-  'saved-local': { tone: 'steel', label: 'Saved on device' },
-  ready: { tone: 'amber', label: 'Ready to register' },
-  registered: { tone: 'sage', label: 'Registered (simulated)' },
+const commitMap: Record<CommitState, { tone: Tone; label: string }> = {
+  'not-submitted': { tone: 'muted', label: 'Not submitted' }, submitted: { tone: 'amber', label: 'Submitted (simulated)' },
+  confirmed: { tone: 'sage', label: 'Confirmed (simulated)' }, failed: { tone: 'red', label: 'Failed (simulated)' },
 };
-const stageMap = {
-  uploading: { tone: 'steel' as Tone, label: 'Uploading (simulated)' },
-  'awaiting-signature': { tone: 'amber' as Tone, label: 'Awaiting wallet signature' },
-  submitting: { tone: 'amber' as Tone, label: 'Submitted (simulated)' },
-  failed: { tone: 'red' as Tone, label: 'Registration failed' },
-};
-export const RegChip = ({ reg, stage }: { reg: Registration; stage?: keyof typeof stageMap }) => {
-  const m = stage ? stageMap[stage] : regMap[reg];
-  return <Chip tone={m.tone} dot>{m.label}</Chip>;
-};
+export const CommitChip = ({ state }: { state: CommitState }) => <Chip tone={commitMap[state].tone} dot>{commitMap[state].label}</Chip>;
 
-export const sourceMeta: Record<SyncSource, { label: string; icon: IconName }> = {
-  local: { label: 'On device', icon: 'device' },
-  backend: { label: 'Server (simulated)', icon: 'server' },
-  chain: { label: 'Solana (simulated)', icon: 'link' },
+const inspMap: Record<InspectionStatus['state'], { tone: Tone; label: string }> = {
+  current: { tone: 'sage', label: 'Inspection current' }, 'due-soon': { tone: 'amber', label: 'Inspection due soon' }, overdue: { tone: 'red', label: 'Inspection overdue' },
+  never: { tone: 'red', label: 'Never inspected' }, incomplete: { tone: 'amber', label: 'Inspection incomplete' },
 };
+export const InspChip = ({ state }: { state: InspectionStatus['state'] }) => <Chip tone={inspMap[state].tone} dot>{inspMap[state].label}</Chip>;
 
 export function Button({ children, onClick, variant = 'primary', icon, disabled, full = true, type = 'button' }: {
   children: ReactNode; onClick?: () => void; variant?: 'primary' | 'secondary' | 'ghost' | 'danger'; icon?: IconName;
@@ -108,7 +100,7 @@ export function Row({ icon, title, sub, right, onClick }: { icon: IconName; titl
       {right ?? (onClick ? <Icon name="chevR" size={18} className="muted" /> : null)}
     </>
   );
-  return onClick ? <button className="row" onClick={onClick}>{inner}</button> : <div className="row">{inner}</div>;
+  return onClick ? <button type="button" className="row" onClick={onClick}>{inner}</button> : <div className="row">{inner}</div>;
 }
 
 export function Empty({ icon, title, text, brand }: { icon: IconName; title: string; text: string; brand?: boolean }) {

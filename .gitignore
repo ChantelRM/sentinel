@@ -1,6 +1,17 @@
 node_modules/
 dist.html
+public/
 .DS_Store
 *.log
 .env
 .env.*
+!.env.example
+
+# Anchor
+chain/target
+chain/node_modules
+chain/test-ledger
+chain/.anchor
+backend/target
+backend/.tmp
+.tmp

@@ -126,8 +126,10 @@ export function Home({ nav }: { nav: Nav }) {
     <div className="screen-wrap">
       <header className="hdr home-hdr">
         <div className="hdr-row">
-          <Logo size={30} />
-          <div className="brand"><b>SENTINEL</b><small>Firearm accountability</small></div>
+          <button className="brand-link" onClick={() => { nav.goTab('home'); document.querySelector('.screen.home')?.scrollTo({ top: 0, behavior: 'smooth' }); }} aria-label="Sentinel, go to Home">
+            <Logo size={30} />
+            <div className="brand"><b>SENTINEL</b><small>Firearm accountability</small></div>
+          </button>
           <div className="hdr-right">
             <button className={`conn${nav.online ? '' : ' off'}`} aria-label={nav.online ? 'Online. Tap to simulate offline mode' : 'Offline. Tap to go back online'} onClick={() => nav.setOnline(!nav.online)}>
               <Icon name={nav.online ? 'wifi' : 'wifiOff'} size={14} />{nav.online ? 'Online' : 'Offline'}

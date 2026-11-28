@@ -47,7 +47,7 @@ export function Button({ children, onClick, variant = 'primary', icon, disabled,
 
 export function IconButton({ icon, label, onClick, badge }: { icon: IconName; label: string; onClick: () => void; badge?: number }) {
   return (
-    <button className="icon-btn" aria-label={label} title={label} onClick={onClick}>
+    <button className="icon-btn" aria-label={label} onClick={onClick}>
       <Icon name={icon} size={20} />
       {badge ? <span className="badge">{badge}</span> : null}
     </button>

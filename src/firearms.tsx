@@ -7,6 +7,7 @@ import {
   getFirearm, handoverBlockReason, handoversFor, inspectionStatus, inspectionsFor, maskSerial, me, missingDocsFor, orgMembers, orgId0, pendingFor, personName, serialUsed,
   sha256File, shortHash, type Doc, type DocKind, type FirearmStatus,
 } from './data';
+import { Select } from './select';
 import { addDocumentA, registerFirearmA } from './actions';
 import { simNote } from './api';
 import type { FirearmTab, Nav } from './nav';
@@ -264,12 +265,12 @@ export function RegisterFirearm({ onClose, onDone, nav }: { onClose: () => void;
         <label className="field" htmlFor="rf-model"><span>Model</span><input id="rf-model" value={v.model} onChange={(e) => set('model', e.target.value)} aria-invalid={!!err.model} />{err.model && <em className="err">{err.model}</em>}</label>
         <label className="field" htmlFor="rf-serial"><span>Serial number</span><input id="rf-serial" value={v.serial} placeholder="DEMO-SN-00000" autoComplete="off" onChange={(e) => set('serial', e.target.value)} aria-invalid={!!err.serial} />{err.serial && <em className="err">{err.serial}</em>}</label>
         <label className="field" htmlFor="rf-cal"><span>Calibre</span>
-          <select id="rf-cal" value={v.calibre} onChange={(e) => set('calibre', e.target.value)}>{['9mm Parabellum', '.40 S&W', '.45 ACP', '12 gauge', '.38 Special'].map((c) => <option key={c}>{c}</option>)}</select></label>
+          <Select id="rf-cal" value={v.calibre} onChange={(x) => set('calibre', x)} options={['9mm Parabellum', '.40 S&W', '.45 ACP', '12 gauge', '.38 Special'].map((c) => ({ value: c, label: c }))} /></label>
         <label className="field" htmlFor="rf-lic"><span>Licence or registration reference (optional)</span><input id="rf-lic" value={v.licenceRef} placeholder="LIC-DEMO-0000" onChange={(e) => set('licenceRef', e.target.value)} /></label>
         <label className="field" htmlFor="rf-st"><span>Administrative status</span>
-          <select id="rf-st" value={v.status} onChange={(e) => set('status', e.target.value)}>{FIREARM_STATUSES.map((c) => <option key={c}>{c}</option>)}</select></label>
+          <Select id="rf-st" value={v.status} onChange={(x) => set('status', x)} options={FIREARM_STATUSES.map((c) => ({ value: c, label: c }))} /></label>
         <label className="field" htmlFor="rf-cu"><span>Initial custodian</span>
-          <select id="rf-cu" value={v.custodianId} onChange={(e) => set('custodianId', e.target.value)}>{holders.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.role})</option>)}</select></label>
+          <Select id="rf-cu" value={v.custodianId} onChange={(x) => set('custodianId', x)} options={holders.map((p) => ({ value: p.id, label: p.name, sub: p.role }))} /></label>
         {err.form && <div className="note note-red" role="alert"><Icon name="alert" size={17} /><span>{err.form}</span></div>}
         <p className="fine">Supporting documents are added from the firearm's record after it is created.</p>
         <Button type="submit" icon="check" disabled={!allowed || !nav.online}>{nav.online ? 'Create record' : 'Offline: cannot create'}</Button>
@@ -303,7 +304,7 @@ export function AddDocSheet({ firearmId, onClose, nav }: { firearmId: string; on
     <Sheet title="Add supporting document" onClose={onClose}>
       <p className="fine">For {firearmId}. The file is read on this device. Only its hash is recorded here, and the original is never altered.</p>
       <label className="field" htmlFor="ad-kind"><span>Document type</span>
-        <select id="ad-kind" value={kind} onChange={(e) => setKind(e.target.value as DocKind)}>{(['Licence', 'Purchase record', 'Inspection report', 'Other'] as DocKind[]).map((k) => <option key={k}>{k}</option>)}</select></label>
+        <Select id="ad-kind" value={kind} onChange={(x) => setKind(x as DocKind)} options={(['Licence', 'Purchase record', 'Inspection report', 'Other'] as DocKind[]).map((k) => ({ value: k, label: k }))} /></label>
       <label className="drop compact" htmlFor="ad-file">
         {busy ? <Loader size={26} /> : <Icon name="upload" size={22} />}<b>{file ? file.f.name : 'Choose a file'}</b><small>{file ? fmtBytes(file.f.size) : 'Any document or photograph'}</small>
         <input id="ad-file" type="file" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />

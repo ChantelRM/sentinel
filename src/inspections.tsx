@@ -5,6 +5,7 @@ import {
   FILES, INSPECTIONS, clock, docsFor, fmtBytes, fmtDate, fmtDateTime, firearmsFor, getFirearm, inspectionStatus, me, orgInspections, personName, sha256File,
   type InspectionOutcome,
 } from './data';
+import { Select } from './select';
 import { addDocumentA, recordInspectionA } from './actions';
 import { simNote } from './api';
 import type { Nav } from './nav';
@@ -98,10 +99,10 @@ export function InspectSheet({ firearmId, onClose, nav }: { firearmId?: string; 
   return (
     <Sheet title="Log inspection" onClose={onClose}>
       {!allowed && <div className="note note-amber"><Icon name="lock" size={17} /><span><b>Not permitted.</b> Only an inspector or supervisor can record an inspection. Switch demo user from Profile.</span></div>}
-      <label className="field" htmlFor="i-f"><span>Firearm</span><select id="i-f" value={fid} onChange={(e) => setFid(e.target.value)}><option value="">Choose a firearm…</option>{firearmsFor().map((f) => <option key={f.id} value={f.id}>{f.id} · {f.make} {f.model}</option>)}</select></label>
+      <label className="field" htmlFor="i-f"><span>Firearm</span><Select id="i-f" value={fid} placeholder="Choose a firearm…" onChange={setFid} options={firearmsFor().map((f) => ({ value: f.id, label: `${f.id} · ${f.make} ${f.model}` }))} /></label>
       <div className="kv"><span>Responsible inspector</span><b>{me().name}</b></div>
       <label className="field" htmlFor="i-d"><span>Inspection date</span><input id="i-d" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
-      <label className="field" htmlFor="i-o"><span>Outcome</span><select id="i-o" value={outcome} onChange={(e) => setOutcome(e.target.value as InspectionOutcome)}>{(['Satisfactory', 'Follow-up required', 'Failed', 'Pending'] as InspectionOutcome[]).map((o) => <option key={o}>{o}</option>)}</select></label>
+      <label className="field" htmlFor="i-o"><span>Outcome</span><Select id="i-o" value={outcome} onChange={(x) => setOutcome(x as InspectionOutcome)} options={(['Satisfactory', 'Follow-up required', 'Failed', 'Pending'] as InspectionOutcome[]).map((o) => ({ value: o, label: o }))} /></label>
       <div className="field"><label htmlFor="i-n"><span>Administrative notes</span></label><textarea id="i-n" rows={3} maxLength={300} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Records checked, issues noted" /></div>
       <label className="drop compact" htmlFor="i-file">{busy ? <Loader size={24} /> : <Icon name="upload" size={22} />}<b>{rep ? rep.f.name : 'Attach inspection report (optional)'}</b><small>Hashed on this device</small>
         <input id="i-file" type="file" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} /></label>

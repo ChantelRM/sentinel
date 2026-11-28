@@ -157,11 +157,21 @@ export function Home({ nav }: { nav: Nav }) {
           <button onClick={() => nav.goTab('verify')}><span><Icon name="shieldCheck" size={28} /></span>Verify Record</button>
         </div>
 
-        <button className="agent-card" onClick={() => nav.goTab('agent')}>
-          <span className="agent-ico"><Icon name="spark" size={22} /></span>
-          <span><b>Sentinel Operations Agent</b><small>{canAgent ? 'Ask for a briefing, outstanding handovers, overdue inspections or an audit draft.' : 'Available to supervisors. Switch demo user to try it.'}</small></span>
-          <Icon name="chevR" size={18} />
-        </button>
+        <div className="agent-block">
+          <button className="agent-card" onClick={() => nav.goTab('agent')}>
+            <span className="agent-ico"><Icon name="spark" size={22} /></span>
+            <span><b>Sentinel Operations Agent</b><small>{canAgent ? 'Ask for a briefing, outstanding handovers, overdue inspections or an audit draft.' : 'Available to supervisors. Switch demo user to try it.'}</small></span>
+            <Icon name="chevR" size={18} />
+          </button>
+          {canAgent && (
+            <div className="agent-try">
+              <small className="cap">Try asking</small>
+              <div className="chips-wrap">
+                {SUGGESTIONS.slice(0, 2).map((s) => <button key={s} className="fchip wrap" onClick={() => nav.goTab('agent')}>{s}</button>)}
+              </div>
+            </div>
+          )}
+        </div>
 
         <section aria-labelledby="h-attn">
           <div className="sec-head">
@@ -197,10 +207,6 @@ export function Home({ nav }: { nav: Nav }) {
             ))}
           </div>
         </section>
-        <div className="chips-wrap hint-suggest">
-          <small className="cap">Try asking the agent</small>
-          {SUGGESTIONS.slice(0, 2).map((s) => <button key={s} className="fchip" onClick={() => nav.goTab('agent')}>{s}</button>)}
-        </div>
       </div>
     </div>
   );

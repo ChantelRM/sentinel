@@ -34,17 +34,35 @@ All data is fictional.
 
 ## Operations Agent
 
-**Agent used:** one agent, the *Sentinel Operations Agent*, powered by xAI Grok through function calling (`api/agent.ts`, `server/agent-core.ts`). There is no second agent. Keeping a single read-only agent keeps accountability simple: one set of tools, one set of rules.
+**Agent used:** one agent, the *Sentinel Operations Agent*, with a separate **role profile** for each of the four roles. For supervisors, xAI Grok chooses the read-only checks through function calling (`api/agent.ts`, `server/agent-core.ts`). For other roles, and whenever Grok is not configured or fails, a built-in planner chooses the checks and the screen says so. There is no second model.
 
-**Who can use it:** Supervisors only.
+**A run has five steps: Plan, Investigate, Propose, Review, Done.**
+
+1. **Investigate.** The agent reads records through read-only tools. The screen lists every check it made and what it returned.
+2. **Propose.** Plain rules turn the tool results into proposed actions (request an inspection, remind a recipient, start a licence renewal, obtain a missing document, review a discrepancy). Each proposal names the evidence it came from.
+3. **Review.** Nothing has happened yet. A person **approves or rejects each proposal**. Only then is anything recorded: the decision goes into the append-only audit trail (`POST /v1/agent/decisions`), and approving an inspection request also starts a Pending inspection record, but only for roles that may record inspections.
+4. **Done.** The run shows how many were approved and rejected.
+
+The agent cannot approve anything. The decision endpoint needs a normal signed-in session, and the server (not the model) decides which roles may decide which kinds of proposal.
+
+### What each role's agent is for
+
+| Role | Sees | Used for | Cannot do |
+| --- | --- | --- | --- |
+| Supervisor | Whole organisation | Daily briefing, chasing waiting handovers, overdue inspections, discrepancy review, audit summaries | Anything the agent proposes still needs their approval |
+| Response Officer | Only the firearms they hold and their own handovers | Pre-shift readiness check, own handovers, own inspections and licences, requesting an inspection | See other officers' firearms, audit summaries, discrepancy reports |
+| Armourer | Whole organisation, read-only | Missing paperwork, expiring licences, handovers in progress, requesting inspections | Audit summaries and discrepancy reports |
+| Inspector | Whole organisation, read-only | Inspection worklist, expiring and missing documents, discrepancy review, audit summaries | See handover requests |
+
+Tool access per role is enforced in code (`ROLE_TOOLS` in `src/agent.ts`), not by the model. Officer runs read only the records already visible to that officer.
 
 ### Responsibilities
 
-- Summarise the state of the organisation's records (briefings).
+- Summarise the state of the records a role may see (briefings).
 - Find outstanding handovers, overdue or incomplete inspections, missing and expiring documents.
 - Explain a firearm's custody history from the audit trail.
-- Prepare an audit summary for a period.
-- Draft a discrepancy report for a human to review.
+- Prepare an audit summary for a period, and draft a discrepancy report for a human to review.
+- Propose next steps, and wait for a person to decide.
 
 ### Tools (all read-only)
 
@@ -62,10 +80,10 @@ All data is fictional.
 
 ### Guardrails
 
-- **Read-only.** No tool can create, edit, approve, reject, cancel or delete anything. Requests like "approve this handover" are refused and the person is pointed to the handover screen.
+- **Read-only tools, human-approved actions.** No tool can create, edit, approve, reject, cancel or delete anything. Proposals are only suggestions until a person approves them. Requests like "approve this handover" are refused and the person is pointed to the handover screen.
 - **Cannot approve handovers.** Only the recipient accepts a handover.
 - **Organisation-scoped.** Every tool call is filtered to the signed-in user's organisation on the server. The model never chooses the organisation.
-- **Role-gated.** Non-supervisors cannot call the agent.
+- **Role-scoped.** Each role has its own tool list and its own view of the records.
 - **Grounded.** Answers are built only from tool results. If a tool returns nothing, the agent says so instead of guessing.
 - **Neutral wording.** Findings are "discrepancies for human review", never accusations of theft or misconduct.
 - **No legal claims.** It never says a company is compliant or non-compliant with any law.

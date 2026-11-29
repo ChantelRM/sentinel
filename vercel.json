@@ -1,5 +1,5 @@
 {
   "buildCommand": "npm run build",
   "outputDirectory": "public",
-  "functions": { "api/agent.js": { "maxDuration": 60 } }
+  "functions": { "api/agent.ts": { "maxDuration": 60 } }
 }

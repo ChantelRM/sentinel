@@ -15,7 +15,7 @@ use events::*;
 use state::*;
 
 // Placeholder id. `anchor build` creates the real program keypair; run `anchor keys sync` to copy its address here.
-declare_id!("H7FZQvCRW78Z1zZPWXeCQvJRMTyHbPuJA94jiJWqgc6E");
+declare_id!("9fiaxaFAnbRrtaFUEKxr5ttuX8wv3Djm2gofThCZ6rN6");
 
 #[program]
 pub mod sentinel {

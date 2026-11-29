@@ -8,9 +8,9 @@
 // There are deliberately no write tools. Approving a handover, changing a custodian or marking an inspection complete
 // stays a human action in the normal workflow.
 import {
-  auditForFirearm, discrepancies, docsFor, expiringDocs, firearmsFor, fmtDate, fmtDateTime, getFirearm, handoversFor, hoursSince, inspectionStatus, inspectionsFor,
-  me, maskSerial, missingDocsFor, missingDocuments, orgAudit, orgInspections, pendingHandovers, personName, incompleteInspections, shortHash, clock,
-  type AuditEvent, type Firearm, type Tone,
+  auditForFirearm, discrepancies, docsFor, expiringDocs as allExpiring, firearmsFor as allFirearms, fmtDate, fmtDateTime, getFirearm as anyFirearm, handoversFor, hoursSince, inspectionStatus, inspectionsFor,
+  me, maskSerial, missingDocsFor, missingDocuments as allMissing, orgAudit, orgInspections as allInspections, pendingHandovers as allPending, personName, incompleteInspections as allIncomplete, shortHash, clock,
+  type AuditEvent, type Firearm, type Role, type Tone,
 } from './data';
 
 import { TOOL_DEFS, type ToolName } from './toolDefs';
@@ -36,11 +36,28 @@ export const SUGGESTIONS = [
   'Are there any discrepancies I should review?',
 ];
 
-export const agentAllowed = () => me().role === 'Supervisor';
+// Every role gets an agent, but each sees only what its role may see, and only the tools listed for it.
+export const agentAllowed = () => true;
+export const ROLE_TOOLS: Record<Role, ToolName[]> = {
+  Supervisor: ['get_firearm_records', 'get_firearm_details', 'get_pending_handovers', 'get_custody_history', 'get_inspection_status', 'get_expiring_documents', 'get_missing_documents', 'generate_audit_summary', 'draft_discrepancy_report'],
+  Inspector: ['get_firearm_records', 'get_firearm_details', 'get_inspection_status', 'get_expiring_documents', 'get_missing_documents', 'generate_audit_summary', 'draft_discrepancy_report'],
+  Armourer: ['get_firearm_records', 'get_firearm_details', 'get_pending_handovers', 'get_custody_history', 'get_inspection_status', 'get_expiring_documents', 'get_missing_documents'],
+  'Response Officer': ['get_firearm_records', 'get_firearm_details', 'get_pending_handovers', 'get_inspection_status', 'get_expiring_documents', 'get_missing_documents'],
+};
+// A response officer sees only the firearms they hold, and handovers they are part of. Everyone else sees their organisation.
+const isOfficer = () => me().role === 'Response Officer';
+const firearmsFor = () => (isOfficer() ? allFirearms().filter((f) => f.custodianId === me().id) : allFirearms());
+const mineIds = () => new Set(firearmsFor().map((f) => f.id));
+const getFirearm = (id: string) => { const f = anyFirearm(id); return f && mineIds().has(f.id) ? f : undefined; };
+const pendingHandovers = () => (isOfficer() ? allPending().filter((h) => h.fromId === me().id || h.toId === me().id) : allPending());
+const expiringDocs = (n: number) => allExpiring(n).filter((r) => mineIds().has(r.doc.firearmId));
+const missingDocuments = () => allMissing().filter((m) => mineIds().has(m.firearm.id));
+const orgInspections = () => allInspections().filter((x) => mineIds().has(x.firearmId));
+const incompleteInspections = () => allIncomplete().filter((x) => mineIds().has(x.firearmId));
 
 /* ---------------------------------------------------------------- tools. Read-only, organisation-scoped. */
 const fRow = (f: Firearm) => ({ id: f.id, make: f.make, model: f.model, calibre: f.calibre, status: f.status, custodian: personName(f.custodianId), licence_ref: f.licenceRef, serial: maskSerial(f.serial) });
-const notFound = (id: unknown) => ({ found: false, message: `No firearm ${String(id ?? '').toUpperCase()} in your organisation.` });
+const notFound = (id: unknown) => ({ found: false, message: `No firearm ${String(id ?? '').toUpperCase()} that you can see.` });
 const normId = (v: unknown) => String(v ?? '').toUpperCase().trim();
 
 type Out = Record<string, unknown>;
@@ -130,7 +147,7 @@ const TOOLS: Record<ToolName, (a: Record<string, unknown>) => Out> = {
 };
 
 export function runTool(name: ToolName, args: Record<string, unknown>): Out {
-  if (!agentAllowed()) return { error: 'The Operations Agent is available to supervisors only. This is enforced here and by the backend, not by the model.' };
+  if (!ROLE_TOOLS[me().role].includes(name)) return { error: `The agent cannot use ${name} for the ${me().role} role. This is enforced in code, not by the model.` };
   const fn = TOOLS[name];
   if (!fn) return { error: `Unknown tool ${name}` };
   return fn(args);
@@ -182,7 +199,9 @@ function compose(calls: ToolCall[]): Block[] {
   if (brief) {
     const ph = one('get_pending_handovers'), ov = one('get_inspection_status'), md = one('get_missing_documents'), ex = one('get_expiring_documents'), dr = one('draft_discrepancy_report');
     b.push({ t: 'h', text: `Operational briefing · ${fmtDate(clock())}` });
-    b.push({ t: 'p', text: `${plural(ph.count, 'handover')} awaiting acceptance, ${plural(ov.count, 'overdue inspection')}, ${plural(md.count, 'firearm')} with missing documents, ${plural(ex.count, 'document')} expired or expiring within 60 days, and ${plural(dr.count, 'possible discrepancy')} for review.` });
+    const parts = [`${plural(ph.count, 'handover')} awaiting acceptance`, `${plural(ov.count, 'overdue inspection')}`, `${plural(md.count, 'firearm')} with missing documents`, `${plural(ex.count, 'document')} expired or expiring within 60 days`];
+    if (dr) parts.push(`${plural(dr.count, 'possible discrepancy')} for review`);
+    b.push({ t: 'p', text: `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}.` });
   }
 
   for (const r of by('get_pending_handovers')) {
@@ -277,12 +296,19 @@ const sizeOf = (r: R): string => {
 
 export async function ask(question: string, onUpdate: (calls: ToolCall[]) => void, history: { role: 'user' | 'assistant'; text: string }[] = []): Promise<AgentReply> {
   const q = question.trim();
-  // With a server, Grok answers through /api/agent. If that is not set up yet, say so and use the built-in planner instead.
-  if (backendOn()) {
-    const r = await askGrok(q, history, onUpdate);
-    if (r) return r;
-    const local = await askLocal(q, onUpdate);
-    return { ...local, blocks: [{ t: 'note', tone: 'steel', text: planFallbackNote }, ...local.blocks], source: 'planner' };
+  // With a server, Grok chooses the tools for supervisors through /api/agent. Other roles use the built-in planner on records they can already see.
+  // If Grok is not set up, or fails, the run still works with the built-in planner and says so plainly.
+  if (backendOn() && me().role === 'Supervisor') {
+    try {
+      const r = await askGrok(q, history, onUpdate);
+      if (r) return r;
+      const local = await askLocal(q, onUpdate);
+      return { ...local, blocks: [{ t: 'note', tone: 'steel', text: planFallbackNote }, ...local.blocks], source: 'planner' };
+    } catch (e) {
+      const local = await askLocal(q, onUpdate);
+      const why = e instanceof Error ? e.message : 'Grok could not be reached.';
+      return { ...local, blocks: [{ t: 'note', tone: 'amber', text: `${why} This run used the built-in planner instead.` }, ...local.blocks], source: 'planner' };
+    }
   }
   return askLocal(q, onUpdate);
 }
@@ -290,6 +316,11 @@ export async function ask(question: string, onUpdate: (calls: ToolCall[]) => voi
 async function askLocal(question: string, onUpdate: (calls: ToolCall[]) => void): Promise<AgentReply> {
   const q = question.trim();
   const p = plan(q);
+  // Only the tools this role may use. If nothing is left, say what this role can do instead.
+  const allowed = ROLE_TOOLS[me().role];
+  const dropped = p.calls.length;
+  p.calls = p.calls.filter((c) => allowed.includes(c.name));
+  if (dropped > 0 && p.calls.length === 0 && !p.refuse) p.refuse = `The agent cannot do that for the ${me().role} role. It can only use the tools your role is allowed, and those cover the records you can already see.`;
   if (p.refuse) return { calls: [], blocks: [{ t: 'note', tone: 'amber', text: p.refuse }, { t: 'p', text: 'I can show you the record, the history or what is outstanding so you can act on it yourself.' }], refused: true };
   if (p.calls.length === 0) {
     return { calls: [], blocks: [

@@ -7,7 +7,8 @@
     "dev": "node dev.mjs",
     "build": "node build.mjs",
     "typecheck": "tsc -p .",
-    "test:agent": "node scripts/test-agent.mjs"
+    "test:agent": "node scripts/test-agent.mjs",
+    "build:api": "esbuild server/agent-handler.ts --bundle --platform=node --target=node20 --format=cjs --footer:js=\"module.exports = module.exports.default || module.exports;\" --outfile=api/agent.js"
   },
   "dependencies": {
     "react": "^18.3.1",

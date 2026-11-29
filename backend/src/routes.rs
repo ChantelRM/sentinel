@@ -248,3 +248,23 @@ pub async fn record_commitment(State(st): State<AppState>, u: AuthUser, Path(id)
     tx.commit().await?;
     Ok(Json(json!({ "id": id, "state": b.state })))
 }
+
+#[derive(Deserialize)] pub struct NewDecision { proposal_id: String, kind: String, firearm_id: Option<String>, title: String, decision: String }
+/// A person approves or rejects something the agent proposed. The decision itself goes into the audit trail.
+/// The agent can never call this: it needs a normal signed-in session, and the role comes from the database.
+pub async fn agent_decision(State(st): State<AppState>, u: AuthUser, Json(b): Json<NewDecision>) -> ApiResult<(StatusCode, Json<Value>)> {
+    if !rules::AGENT_KINDS.contains(&b.kind.as_str()) { return bad("Unknown proposal type."); }
+    if !rules::can_decide_agent_kind(&u.role, &b.kind) { return Err(ApiError::Forbidden("Your role cannot decide this kind of proposal.".into())); }
+    if b.decision != "approved" && b.decision != "rejected" { return bad("Decision must be approved or rejected."); }
+    let pid = b.proposal_id.trim().to_string();
+    if pid.is_empty() || pid.len() > 40 || !pid.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_') { return bad("Invalid proposal id."); }
+    let Some(title) = rules::clean(&b.title, 160) else { return bad("A proposal needs a title.") };
+    let mut tx = st.pool.begin().await?;
+    if let Some(f) = &b.firearm_id {
+        sqlx::query_scalar::<_, String>("SELECT id FROM firearms WHERE id = $1 AND org_id = $2").bind(f).bind(&u.org_id).fetch_optional(&mut *tx).await?.ok_or(ApiError::NotFound)?;
+    }
+    let approved = b.decision == "approved";
+    audit(&mut tx, &u.org_id, &u.id, if approved { "Agent proposal approved" } else { "Agent proposal rejected" }, "agent", &pid, b.firearm_id.as_deref(), &title, if approved { "sage" } else { "muted" }, Some("Proposed"), Some(if approved { "Approved" } else { "Rejected" })).await?;
+    tx.commit().await?;
+    Ok((StatusCode::CREATED, Json(json!({ "ok": true, "decision": b.decision }))))
+}

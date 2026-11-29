@@ -4,7 +4,7 @@ import { backendHost, backendOn } from './api';
 import { Avatar, Button, Chip, IconButton, Row, ScreenHeader } from './ui';
 import { PEOPLE, ORGS, attention, diverse, demoUsers, fmtAgo, me, orgAudit, orgId0, incomingHandovers, type Person } from './data';
 import { TAGS } from './bits';
-import { agentAllowed, SUGGESTIONS } from './agent';
+import { PROFILES } from './proposals';
 import type { Nav } from './nav';
 import { Logo } from './logos';
 import { HomeWave } from './wave';
@@ -121,7 +121,7 @@ export function Home({ nav }: { nav: Nav }) {
   const attn = attention();
   const activity = orgAudit().slice(0, 5);
   const incoming = incomingHandovers().length;
-  const canAgent = agentAllowed();
+  const prof = PROFILES[me().role];
   return (
     <div className="screen-wrap">
       <header className="hdr home-hdr">
@@ -160,17 +160,15 @@ export function Home({ nav }: { nav: Nav }) {
         <div className="agent-block">
           <button className="agent-card" onClick={() => nav.goTab('agent')}>
             <span className="agent-ico"><Icon name="spark" size={22} /></span>
-            <span><b>Sentinel Operations Agent</b><small>{canAgent ? 'Ask for a briefing, outstanding handovers, overdue inspections or an audit draft.' : 'Available to supervisors. Switch demo user to try it.'}</small></span>
+            <span><b>{prof.title}</b><small>{prof.blurb}</small></span>
             <Icon name="chevR" size={18} />
           </button>
-          {canAgent && (
-            <div className="agent-try">
-              <small className="cap">Try asking</small>
-              <div className="chips-wrap">
-                {SUGGESTIONS.slice(0, 2).map((s) => <button key={s} className="fchip wrap" onClick={() => nav.goTab('agent')}>{s}</button>)}
-              </div>
+          <div className="agent-try">
+            <small className="cap">Start a run</small>
+            <div className="chips-wrap">
+              {prof.tasks.slice(0, 2).map((t) => <button key={t.label} className="fchip wrap" onClick={() => nav.goTab('agent')}>{t.label}</button>)}
             </div>
-          )}
+          </div>
         </div>
 
         <section aria-labelledby="h-attn">
@@ -233,7 +231,7 @@ export function Profile({ nav, walletLabel, a11ySummary }: { nav: Nav; walletLab
           <Row icon="clipboard" title="Inspections" onClick={() => nav.goTab('inspections')} />
           <Row icon="history" title="Audit history" onClick={() => nav.goTab('audit')} />
           <Row icon="shieldCheck" title="Verify record" onClick={() => nav.goTab('verify')} />
-          <Row icon="spark" title="Operations Agent" sub={agentAllowed() ? 'Ask about your records' : 'Supervisors only'} onClick={() => nav.goTab('agent')} />
+          <Row icon="spark" title="Operations Agent" sub="Runs, proposals and your approvals" onClick={() => nav.goTab('agent')} />
           <Row icon="link" title="Solana status" sub="Network, wallet and commitments" onClick={() => nav.goTab('chain')} />
         </div>
         <div className="list group">
@@ -246,3 +244,4 @@ export function Profile({ nav, walletLabel, a11ySummary }: { nav: Nav; walletLab
     </div>
   );
 }
+ 

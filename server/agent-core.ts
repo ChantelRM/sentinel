@@ -94,7 +94,15 @@ export async function runAgent(input: AgentInput, authHeader: string | undefined
         body: JSON.stringify({ model: XAI_MODEL, messages, tools, tool_choice: 'auto', temperature: 0.2 }),
         signal: AbortSignal.timeout(40_000),
       });
-      if (!r.ok) { console.error(`xAI request failed with status ${r.status}`); return fail(502, 'The language model service is unavailable right now. Nothing was changed.'); }
+      if (!r.ok) {
+        // Show xAI's own reason (never the key) so a wrong model id or missing credits is obvious.
+        const raw = await r.text().catch(() => '');
+        let why = raw;
+        try { const j = JSON.parse(raw); why = typeof j.error === 'string' ? j.error : (j.error?.message ?? j.message ?? raw); } catch { /* not JSON */ }
+        why = String(why).replace(/\s+/g, ' ').replace(/xai-[A-Za-z0-9]+/g, '[key]').slice(0, 200);
+        console.error(`xAI request failed with status ${r.status}: ${why}`);
+        return fail(502, `Grok refused the request (status ${r.status}${why ? `: ${why}` : ''}). Nothing was changed.`);
+      }
       data = await r.json();
     } catch (e) { console.error('xAI request error', e instanceof Error ? e.name : 'unknown'); return fail(502, 'The language model service could not be reached. Nothing was changed.'); }
 
@@ -138,4 +146,9 @@ export async function runAgent(input: AgentInput, authHeader: string | undefined
     for (const tc of requested.slice(batch.length)) messages.push({ role: 'tool', tool_call_id: tc.id, content: JSON.stringify({ error: 'Too many tool calls in one question. Answer with what you have.' }) });
   }
   return fail(502, 'The agent needed too many steps for this question. Try a narrower question.');
+}
+
+/** Which settings exist on the server. Names and true/false only, never values. */
+export function agentStatus(env: AgentEnv): Record<string, boolean> {
+  return { XAI_API_KEY: !!env.XAI_API_KEY, XAI_MODEL: !!env.XAI_MODEL, RUST_BACKEND_URL: !!env.RUST_BACKEND_URL, BACKEND_SERVICE_TOKEN: !!env.BACKEND_SERVICE_TOKEN };
 }

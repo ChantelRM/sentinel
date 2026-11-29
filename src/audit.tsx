@@ -6,7 +6,7 @@ import type { Nav } from './nav';
 
 const GROUPS: { k: 'all' | EntityType; label: string }[] = [
   { k: 'all', label: 'All' }, { k: 'firearm', label: 'Firearms' }, { k: 'handover', label: 'Handovers' }, { k: 'inspection', label: 'Inspections' },
-  { k: 'document', label: 'Documents' }, { k: 'verification', label: 'Integrity' }, { k: 'commitment', label: 'Solana' },
+  { k: 'document', label: 'Documents' }, { k: 'verification', label: 'Integrity' }, { k: 'commitment', label: 'Solana' }, { k: 'agent', label: 'Agent decisions' },
 ];
 
 export function AuditScreen({ nav }: { nav: Nav }) {

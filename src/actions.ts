@@ -69,3 +69,19 @@ export async function recordCommitA(docId: string, state: CommitState, ref?: str
   await api(`/v1/documents/${encodeURIComponent(docId)}/commitment`, { method: 'POST', body: { state, reference: ref, error, simulated } });
   await reload();
 }
+
+export interface ProposalLike { id: string; kind: string; firearmId?: string; title: string }
+/**
+ * A person decides on something the agent proposed. The agent never calls this.
+ * Approving "request_inspection" also starts a Pending inspection record, but only for roles that may record inspections.
+ * Every decision, approved or rejected, is written to the audit trail.
+ */
+export async function decideProposalA(p: ProposalLike, decision: 'approved' | 'rejected'): Promise<void> {
+  const role = d.me().role;
+  if (decision === 'approved' && p.kind === 'request_inspection' && p.firearmId && (role === 'Supervisor' || role === 'Inspector')) {
+    await recordInspectionA({ firearmId: p.firearmId, outcome: 'Pending', notes: 'Requested by the Operations Agent and approved by a person.', at: d.clock() });
+  }
+  if (!backendOn()) { d.recordAgentDecision({ proposalId: p.id, firearmId: p.firearmId, title: p.title, decision }); return; }
+  await api('/v1/agent/decisions', { method: 'POST', body: { proposal_id: p.id, kind: p.kind, firearm_id: p.firearmId, title: p.title, decision } });
+  await reload();
+}

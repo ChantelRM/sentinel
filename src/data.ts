@@ -9,7 +9,7 @@ export type DocKind = 'Licence' | 'Purchase record' | 'Inspection report' | 'Oth
 export type HandoverState = 'Draft' | 'Requested' | 'Awaiting acceptance' | 'Accepted' | 'Rejected' | 'Cancelled' | 'Failed';
 export type InspectionOutcome = 'Satisfactory' | 'Follow-up required' | 'Failed' | 'Pending';
 export type CommitState = 'not-submitted' | 'submitted' | 'confirmed' | 'failed';
-export type EntityType = 'firearm' | 'handover' | 'inspection' | 'document' | 'verification' | 'commitment';
+export type EntityType = 'firearm' | 'handover' | 'inspection' | 'document' | 'verification' | 'commitment' | 'agent';
 
 export interface Person { id: string; name: string; role: Role; unit: string; initials: string; orgId: string }
 export interface Org { id: string; name: string; type: string; region: string }
@@ -466,6 +466,12 @@ export function recordInspection(i: { firearmId: string; outcome: InspectionOutc
   INSPECTIONS.push(x); f.updatedAt = clock();
   audit(done ? 'Inspection recorded' : 'Inspection started', 'inspection', x.id, f.id, `${f.id}: ${x.outcome}`, done ? 'sage' : 'amber', undefined, x.status);
   return x;
+}
+
+/** A person approved or rejected something the agent proposed. Only the decision is recorded here, never anything the agent did. */
+export function recordAgentDecision(i: { proposalId: string; firearmId?: string; title: string; decision: 'approved' | 'rejected' }) {
+  const ok = i.decision === 'approved';
+  audit(ok ? 'Agent proposal approved' : 'Agent proposal rejected', 'agent', i.proposalId, i.firearmId, i.title, ok ? 'sage' : 'muted', 'Proposed', ok ? 'Approved' : 'Rejected');
 }
 
 export function recordVerification(docId: string, result: 'match' | 'mismatch') {

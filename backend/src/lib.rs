@@ -41,6 +41,7 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/audit/summary", get(audit_summary))
         .route("/v1/audit/verify", get(audit_verify))
         .route("/v1/discrepancies", get(discrepancies))
+        .route("/v1/agent/decisions", post(agent_decision))
         .route("/v1/agent/tools", get(agent::list_tools))
         .route("/v1/agent/tools/{name}", post(agent::run_tool))
         .layer(DefaultBodyLimit::max(64 * 1024))

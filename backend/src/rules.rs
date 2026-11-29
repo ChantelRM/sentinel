@@ -11,6 +11,16 @@ pub fn can_inspect(role: &str) -> bool { matches!(role, "Inspector" | "Superviso
 pub fn can_add_document(role: &str) -> bool { matches!(role, "Supervisor" | "Armourer" | "Inspector") }
 pub fn can_hold_custody(role: &str) -> bool { role != "Inspector" }
 
+/// What a human may be asked to approve after an agent run. The agent itself can approve nothing.
+pub const AGENT_KINDS: [&str; 5] = ["request_inspection", "chase_handover", "renew_document", "upload_document", "review_discrepancy"];
+pub fn can_decide_agent_kind(role: &str, kind: &str) -> bool {
+    match kind {
+        "chase_handover" => matches!(role, "Supervisor" | "Armourer"),
+        "review_discrepancy" => matches!(role, "Supervisor" | "Inspector"),
+        k => AGENT_KINDS.contains(&k),
+    }
+}
+
 pub fn mask_serial(s: &str) -> String {
     let n = s.chars().count();
     let tail: String = s.chars().skip(n.saturating_sub(3)).collect();
@@ -63,6 +73,15 @@ pub fn clean(s: &str, max: usize) -> Option<String> {
 mod tests {
     use super::*;
     fn ctx<'a>(state: &'a str, custodian: &'a str) -> HandoverCtx<'a> { HandoverCtx { state, from_id: "ndlovu", to_id: "naledi", requested_by: "ndlovu", firearm_custodian: custodian } }
+
+    #[test] fn agent_proposals_are_role_limited() {
+        assert!(can_decide_agent_kind("Supervisor", "chase_handover"));
+        assert!(!can_decide_agent_kind("Response Officer", "chase_handover"));
+        assert!(!can_decide_agent_kind("Response Officer", "review_discrepancy"));
+        assert!(can_decide_agent_kind("Inspector", "review_discrepancy"));
+        assert!(can_decide_agent_kind("Response Officer", "request_inspection"));
+        assert!(!can_decide_agent_kind("Supervisor", "make_me_admin"), "unknown kinds are refused");
+    }
 
     #[test] fn only_recipient_accepts() {
         assert!(authorize_handover_action(HandoverAction::Accept, "naledi", "Response Officer", &ctx("Awaiting acceptance", "ndlovu")).is_ok());

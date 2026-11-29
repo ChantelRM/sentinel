@@ -140,6 +140,23 @@ async fn full_flow() {
     let (_, still) = call(&app, "GET", "/v1/handovers?state=Awaiting%20acceptance", Some(&sup), false, None).await;
     assert_eq!(len(&still), 3, "agent calls changed nothing");
 
+    // agent proposals: a person decides, the decision is audited, roles are limited, other organisations stay invisible
+    let dec = |kind: &str, fid: &str, d: &str| json!({ "proposal_id": "p-1", "kind": kind, "firearm_id": fid, "title": "Request inspection for F-0009", "decision": d });
+    let (s, _) = call(&app, "POST", "/v1/agent/decisions", None, false, Some(dec("request_inspection", "F-0009", "approved"))).await;
+    assert_eq!(s, 401, "needs a signed-in person");
+    let (s, _) = call(&app, "POST", "/v1/agent/decisions", Some(&sup), true, Some(dec("request_inspection", "F-0009", "approved"))).await;
+    assert_eq!(s, 201, "approving works");
+    let (_, latest) = call(&app, "GET", "/v1/audit?limit=1", Some(&sup), false, None).await;
+    assert_eq!(latest[0]["action"], "Agent proposal approved"); assert_eq!(latest[0]["entity_type"], "agent"); assert_eq!(latest[0]["actor_id"], "mokoena");
+    let (s, _) = call(&app, "POST", "/v1/agent/decisions", Some(&officer), false, Some(dec("chase_handover", "F-0009", "approved"))).await;
+    assert_eq!(s, 403, "an officer cannot decide a supervisor-only proposal");
+    let (s, _) = call(&app, "POST", "/v1/agent/decisions", Some(&sup), false, Some(dec("request_inspection", "F-0009", "maybe"))).await;
+    assert_eq!(s, 400, "only approved or rejected");
+    let (s, _) = call(&app, "POST", "/v1/agent/decisions", Some(&sup), false, Some(dec("make_me_admin", "F-0009", "approved"))).await;
+    assert_eq!(s, 400, "unknown kinds are refused");
+    let (s, _) = call(&app, "POST", "/v1/agent/decisions", Some(&sup), false, Some(dec("request_inspection", "F-0101", "approved"))).await;
+    assert_eq!(s, 404, "another organisation's firearm is invisible");
+
     // audit: append-only, hash chain detects tampering
     let (_, a) = call(&app, "GET", "/v1/audit/verify", Some(&sup), false, None).await;
     assert_eq!(a["intact"], true, "{a}");
@@ -150,3 +167,4 @@ async fn full_flow() {
     assert_eq!(a["intact"], false, "tampering must be detected");
     assert!(a["first_broken_event"].is_string());
 }
+ 
